@@ -62,6 +62,8 @@ label.l{display:block;font-size:12px;color:var(--mut);margin:12px 0 4px}
 .cover-pick:hover{transform:translateY(-2px);border-color:var(--ink)}
 .cover-pick.sel{border-color:var(--acc);box-shadow:3px 3px 0 var(--acc)}
 .avatar{border:2px solid var(--ink);border-radius:999px;object-fit:cover;box-shadow:2px 2px 0 var(--sh);background:var(--bg);flex-shrink:0;display:inline-flex;align-items:center;justify-content:center}
+.user-link{display:inline-flex;align-items:center;gap:8px;background:none;border:0;padding:0;color:inherit;font:inherit;cursor:pointer;text-align:left}
+.user-link:hover .u-name{text-decoration:underline;color:var(--acc)}
 .modal-bg{position:fixed;inset:0;background:rgba(15,15,28,.68);backdrop-filter:blur(3px);z-index:80;display:flex;align-items:center;justify-content:center;padding:16px}
 .modal-card{background:var(--card);border:2px solid var(--ink);border-radius:16px;box-shadow:6px 6px 0 var(--sh);width:100%;max-width:460px;max-height:90vh;overflow-y:auto;padding:20px;animation:rise .25s ease-out both}
 #isbn-reader video{border-radius:10px;object-fit:cover;width:100%!important}
@@ -178,7 +180,8 @@ const P = {
   cloud:'M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z',
   scan:'M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10',
   send:'M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z',
-  net:'M12 5a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM5 19a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 19a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM10.5 4.5l-4 9M13.5 4.5l4 9M8 16h8'
+  net:'M12 5a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM5 19a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 19a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM10.5 4.5l-4 9M13.5 4.5l4 9M8 16h8',
+  back:'M19 12H5M12 19l-7-7 7-7'
 };
 
 const Ic = ({n, s=16, fill}) => html`<svg width=${s} height=${s} viewBox="0 0 24 24" fill=${fill?'currentColor':'none'} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d=${P[n]}/></svg>`;
@@ -187,6 +190,32 @@ const SPINE = ['#d1431f','#f0a202','#2f7d6d','#3d5a80','#c9748f','#8a6f3d'];
 const catCol = c => { const i = CATS.indexOf(c||'Sachbuch'); return SPINE[i>=0 ? i : [...(c||'Sachbuch')].reduce((a,ch)=>a+ch.charCodeAt(0),0)%6]; };
 const avg = a => a.length ? a.reduce((x,y)=>x+y,0)/a.length : 0;
 const countTags = (bs, k) => { const m={}; bs.forEach(b=>(b[k]||[]).forEach(t=>m[t]=(m[t]||0)+1)); return Object.entries(m).sort((a,b)=>b[1]-a[1]); };
+
+function calcTasteMatch(myBooks, theirBooks) {
+  if (!myBooks.length || !theirBooks.length) return null;
+  const myMap = new Map(myBooks.map(b => [b.title.trim().toLowerCase(), b]));
+  let sharedRatingScore = 0, sharedRatedCount = 0;
+  for (const tb of theirBooks) {
+    const mb = myMap.get((tb.title || '').trim().toLowerCase());
+    if (mb && mb.rating > 0 && tb.rating > 0) {
+      sharedRatingScore += Math.max(0, 1 - Math.abs(mb.rating - tb.rating) / 4);
+      sharedRatedCount++;
+    }
+  }
+  const myTags = new Set(myBooks.flatMap(b => [...(b.kw || []), ...(b.s || [])].map(x => x.toLowerCase())));
+  const theirTags = new Set(theirBooks.flatMap(b => [...(b.kw || []), ...(b.s || [])].map(x => x.toLowerCase())));
+  let overlap = 0;
+  myTags.forEach(t => { if (theirTags.has(t)) overlap++; });
+  const union = new Set([...myTags, ...theirTags]).size;
+  const tagSim = union > 0 ? overlap / union : 0;
+
+  if (!sharedRatedCount && !overlap) return null;
+  if (sharedRatedCount > 0) {
+    const rSim = sharedRatingScore / sharedRatedCount;
+    return Math.round((rSim * 0.65 + Math.min(1, tagSim * 2.2) * 0.35) * 100);
+  }
+  return Math.min(95, Math.round(45 + tagSim * 110));
+}
 
 function BookCover({src, title, author, cat, w=62, h=92}) {
   const [broken, setBroken] = useState(false);
@@ -496,8 +525,8 @@ function IsbnScannerModal({onDetected, onClose}) {
   </div>`;
 }
 
-function RecommendModal({book, user, ps, followingIds, onClose, onSent}) {
-  const [targetUid, setTargetUid] = useState('');
+function RecommendModal({book, user, ps, followingIds, initialRecipientUid, onClose, onSent}) {
+  const [targetUid, setTargetUid] = useState(initialRecipientUid || '');
   const [note, setNote] = useState('');
   const [sending, setSending] = useState(false);
   const [err, setErr] = useState('');
@@ -507,8 +536,9 @@ function RecommendModal({book, user, ps, followingIds, onClose, onSent}) {
   const pool = friends.length ? friends : others;
 
   useEffect(() => {
-    if (!targetUid && pool.length) setTargetUid(pool[0].id);
-  }, [pool.length]);
+    if (initialRecipientUid) setTargetUid(initialRecipientUid);
+    else if (!targetUid && pool.length) setTargetUid(pool[0].id);
+  }, [initialRecipientUid, pool.length]);
 
   async function sendRec() {
     if (!db || !user || !targetUid) return;
@@ -1250,11 +1280,285 @@ function Dna({d}) {
   </div>`;
 }
 
-function FriendsFeed({d, upd, user, ps, comments, incomingRecs, onRecommendBook, onSwitchToProfile}) {
+function UserProfileView({
+  profile, user, d, upd, ps, comments, wallPosts,
+  followingIds, myLikes, likeCounts,
+  onBack, onOpenProfile, onToggleFriend, onToggleLike,
+  onSubmitBookComment, onRemoveBookComment,
+  onSubmitWallPost, onRemoveWallPost,
+  onRecommendBook, onNotify
+}) {
+  const [wallDraft, setWallDraft] = useState('');
+  const [bookDrafts, setBookDrafts] = useState({});
+  const [statusFilter, setStatusFilter] = useState('');
+
+  if (!profile) {
+    return html`<div className="card p-5">
+      <button type="button" className="btn mb-3" onClick=${onBack}><${Ic} n="back" s=${14}/> Zurück</button>
+      <p className="mut text-sm m-0">Dieses Profil wurde nicht gefunden.</p>
+    </div>`;
+  }
+
+  const isMe = user && profile.id === user.uid;
+  const isFriend = followingIds.includes(profile.id);
+
+  const books = (profile.books || []).map((b, idx) => ({
+    id: b.id || `${profile.id}-${idx}`,
+    title: b.t,
+    author: b.a,
+    cat: b.c,
+    status: b.st,
+    rating: b.r || 0,
+    cover: b.cov || '',
+    kw: b.kw || [],
+    s: b.s || [],
+    w: b.w || [],
+    fazit: b.f || '',
+    comment: b.cm || '',
+    at: b.at || profile.at || 0
+  }));
+
+  const pe = persona(books);
+  const rated = books.filter(b => b.rating > 0);
+  const readCount = books.filter(b => b.status === 'Gelesen').length;
+  const myTitles = new Set(d.books.map(b => b.title.toLowerCase()));
+  const sharedCount = books.filter(b => myTitles.has(b.title.toLowerCase())).length;
+  const matchPct = !isMe ? calcTasteMatch(d.books, books) : null;
+  const top5 = Array.isArray(profile.top5) ? profile.top5 : [];
+
+  const profileWall = wallPosts
+    .filter(w => w.profileUid === profile.id)
+    .sort((a, b) => (b.at || 0) - (a.at || 0));
+
+  const commentsByEntry = {};
+  comments.forEach(c => {
+    if (!commentsByEntry[c.entryKey]) commentsByEntry[c.entryKey] = [];
+    commentsByEntry[c.entryKey].push(c);
+  });
+  Object.values(commentsByEntry).forEach(arr => arr.sort((a, b) => (a.at || 0) - (b.at || 0)));
+
+  const visibleBooks = books
+    .filter(b => !statusFilter || b.status === statusFilter)
+    .sort((a, b) => (b.at || 0) - (a.at || 0));
+
+  const addFromUser = b => {
+    if (myTitles.has(b.title.toLowerCase())) return;
+    upd({books: [{
+      id: uid(), title: b.title, author: b.author, cat: b.cat || 'Sachbuch',
+      status: 'Merkliste', rating: 0, cover: b.cover || '', kw: (b.kw || []).slice(0, 5),
+      s: [], w: [], fazit: '', comment: '', updatedAt: Date.now()
+    }, ...d.books]});
+    if (onNotify) onNotify(`„${b.title}“ auf deine Merkliste gesetzt.`);
+  };
+
+  const handleWallSubmit = async e => {
+    if (e) e.preventDefault();
+    const txt = wallDraft.trim();
+    if (!txt) return;
+    setWallDraft('');
+    await onSubmitWallPost(profile.id, txt);
+  };
+
+  const handleBookComment = async entryKey => {
+    const txt = (bookDrafts[entryKey] || '').trim();
+    if (!txt) return;
+    setBookDrafts(x => ({...x, [entryKey]: ''}));
+    await onSubmitBookComment(entryKey, profile.id, txt);
+  };
+
+  return html`<div>
+    <div className="mb-4 flex items-center justify-between gap-2">
+      <button type="button" className="btn" onClick=${onBack}><${Ic} n="back" s=${14}/> Zurück zum Feed</button>
+      ${!isMe && html`<button type="button" className=${'btn '+(isFriend?'g':'p')} onClick=${()=>onToggleFriend(profile.id)}>
+        <${Ic} n=${isFriend?'check':'plus'} s=${14}/> ${isFriend ? 'Befreundet' : 'Als Freund hinzufügen'}
+      </button>`}
+    </div>
+
+    <div className="card p-5 mb-6">
+      <div className="flex flex-wrap items-center gap-4">
+        <${Avatar} src=${profile.avatar || pe.emoji} name=${profile.name} size=${68}/>
+        <div className="flex-1 min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="serif text-2xl font-semibold m-0">${profile.name}</h2>
+            ${isMe && html`<span className="kw-pill">Dein Profil</span>`}
+            ${matchPct !== null && html`<span className="tag good">${matchPct} % Geschmacks-Match</span>`}
+          </div>
+          <div className="text-sm font-medium mt-1" style=${{color:'var(--acc)'}}>${pe.emoji} ${pe.name}</div>
+          <p className="mut text-xs m-0 mt-1">${pe.desc}</p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mt-4 pt-4" style=${{borderTop:'1px dashed var(--line)'}}>
+        <div className="p-2.5 rounded-xl text-center" style=${{background:'var(--bg)'}}>
+          <div className="mut text-xs">Bücher</div>
+          <div className="serif text-xl font-semibold">${books.length}</div>
+        </div>
+        <div className="p-2.5 rounded-xl text-center" style=${{background:'var(--bg)'}}>
+          <div className="mut text-xs">Gelesen</div>
+          <div className="serif text-xl font-semibold">${readCount}</div>
+        </div>
+        <div className="p-2.5 rounded-xl text-center" style=${{background:'var(--bg)'}}>
+          <div className="mut text-xs">Ø Sterne</div>
+          <div className="serif text-xl font-semibold">${rated.length ? fmtNum(avg(rated.map(b => b.rating)), 1) + ' ★' : '–'}</div>
+        </div>
+        <div className="p-2.5 rounded-xl text-center" style=${{background:'var(--bg)'}}>
+          <div className="mut text-xs">Gemeinsam</div>
+          <div className="serif text-xl font-semibold">${isMe ? '–' : sharedCount}</div>
+        </div>
+      </div>
+
+      ${top5.length > 0 && html`<div className="mt-4 pt-4" style=${{borderTop:'1px dashed var(--line)'}}>
+        <div className="text-xs font-semibold uppercase tracking-wider mut mb-2.5">Top 5 Favoriten von ${profile.name}</div>
+        <div className="grid grid-cols-3 sm:grid-cols-5 gap-2.5">
+          ${top5.map((fb, idx) => html`<div key=${idx} className="flex flex-col items-center text-center">
+            <div className="relative">
+              <${BookCover} src=${fb.cov} title=${fb.t} author=${fb.a} cat=${fb.c} w=${60} h=${88}/>
+              <span className="text-xs font-bold px-1 rounded" style=${{position:'absolute',top:-5,left:-5,background:'var(--star)',color:'#1a1a2e',border:'1px solid var(--ink)',fontSize:10}}>#${idx+1}</span>
+            </div>
+            <div className="serif text-xs font-medium mt-1 line-clamp-1 w-full">${fb.t}</div>
+          </div>`)}
+        </div>
+      </div>`}
+    </div>
+
+    <div className="card p-5 mb-6">
+      <div className="flex items-center gap-2 mb-3">
+        <${Ic} n="chat" s=${18}/>
+        <h3 className="serif text-lg font-semibold m-0">Pinnwand von ${profile.name} (${profileWall.length})</h3>
+      </div>
+
+      <form className="flex gap-2 mb-4" onSubmit=${handleWallSubmit}>
+        <input className="inp" placeholder=${isMe ? 'Notiz auf deiner eigenen Pinnwand hinterlassen …' : `Schreibe etwas auf ${profile.name}s Pinnwand …`} value=${wallDraft} onInput=${e=>setWallDraft(e.target.value)}/>
+        <button type="submit" className="btn p" disabled=${!wallDraft.trim()}>Posten</button>
+      </form>
+
+      ${!profileWall.length ? html`
+        <p className="mut text-sm m-0">Noch keine Nachrichten auf dieser Pinnwand. Schreib den ersten Eintrag!</p>
+      ` : html`
+        <div className="grid gap-2.5">
+          ${profileWall.map(w => html`<div key=${w.id} className="flex items-start justify-between gap-2 p-3 rounded-xl" style=${{background:'var(--bg)',border:'1.5px solid var(--line)'}}>
+            <div className="flex items-start gap-2.5 min-w-0">
+              <button type="button" className="user-link" onClick=${()=>onOpenProfile(w.authorUid)}>
+                <${Avatar} src=${w.authorAvatar} name=${w.authorName} size=${30}/>
+              </button>
+              <div className="min-w-0">
+                <div className="text-xs">
+                  <button type="button" className="user-link font-bold" onClick=${()=>onOpenProfile(w.authorUid)}>
+                    <span className="u-name">${w.authorName}</span>
+                  </button>
+                  <span className="mut"> · ${timeAgo(w.at)}</span>
+                </div>
+                <p className="m-0 mt-1 text-sm break-words" style=${{lineHeight:1.45}}>${w.text}</p>
+              </div>
+            </div>
+            ${user && (w.authorUid === user.uid || profile.id === user.uid) && html`
+              <button type="button" className="mut hover:text-red-500 bg-transparent border-0 cursor-pointer text-sm px-1" title="Eintrag löschen" onClick=${()=>onRemoveWallPost(w.id)}>×</button>
+            `}
+          </div>`)}
+        </div>
+      `}
+    </div>
+
+    <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+      <h3 className="serif text-xl font-semibold m-0">Bücherregal von ${profile.name} (${visibleBooks.length})</h3>
+      <div className="flex flex-wrap gap-1.5">
+        ${[['','Alle'],['Gelesen','Gelesen'],['Lese ich','Lese ich'],['Merkliste','Merkliste']].map(([st, lbl]) => html`
+          <button key=${st||'all'} type="button" className=${'chip k '+(statusFilter===st?'on':'')} onClick=${()=>setStatusFilter(st)}>${lbl}</button>
+        `)}
+      </div>
+    </div>
+
+    ${!visibleBooks.length ? html`<p className="mut text-center py-8">Keine Bücher in dieser Ansicht.</p>` : html`
+      <div className="grid gap-4">
+        ${visibleBooks.map(b => {
+          const entryKey = `${profile.id}:${b.id}`;
+          const liked = myLikes.has(entryKey);
+          const count = likeCounts[entryKey] || 0;
+          const inMyLib = myTitles.has(b.title.toLowerCase());
+          const itemComments = commentsByEntry[entryKey] || [];
+          return html`<article key=${b.id} className="card p-5 book" style=${{'--c':catCol(b.cat)}}>
+            <div className="flex gap-3.5 items-start">
+              <${BookCover} src=${b.cover} title=${b.title} author=${b.author} cat=${b.cat} w=${60} h=${88}/>
+              <div className="flex-1 min-w-0">
+                <div className="flex flex-wrap justify-between items-start gap-2">
+                  <div>
+                    <h3 className="serif text-xl font-semibold m-0 leading-snug">${b.title}</h3>
+                    <p className="mut text-sm m-0 mt-0.5">${b.author} · ${b.cat} · ${b.status}</p>
+                  </div>
+                  ${b.rating > 0 && html`<${Stars} v=${b.rating} s=${17} showNum=${true}/>`}
+                </div>
+
+                ${b.kw.length > 0 && html`<div className="flex flex-wrap gap-1.5 mt-2.5">
+                  ${b.kw.map(t => html`<span key=${t} className="kw-pill">#${t}</span>`)}
+                </div>`}
+
+                ${(b.s.length > 0 || b.w.length > 0) && html`<div className="flex flex-wrap gap-1.5 mt-2">
+                  ${b.s.map(t => html`<span key=${t} className="tag good">${t}</span>`)}
+                  ${b.w.map(t => html`<span key=${t} className="tag bad">${t}</span>`)}
+                </div>`}
+
+                ${b.fazit && html`<blockquote className="quote-box serif text-base mb-0" style=${{lineHeight:1.55}}>${b.fazit}</blockquote>`}
+                ${b.comment && html`<div className="note-box text-sm">
+                  <p className="m-0" style=${{lineHeight:1.5}}>${b.comment}</p>
+                </div>`}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 mt-4 pt-2.5" style=${{borderTop:'1px solid var(--line)'}}>
+              <div className="flex items-center gap-2">
+                <button type="button" className="chip" style=${liked?{background:'var(--acc)',color:'var(--accfg)'}:{}} onClick=${()=>onToggleLike(entryKey)}>
+                  <${Ic} n="heart" s=${13} fill=${liked}/> ${count > 0 ? count : 'Gefällt mir'}
+                </button>
+                <span className="mut text-xs inline-flex items-center gap-1"><${Ic} n="chat" s=${13}/> ${itemComments.length}</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button type="button" className="chip" onClick=${()=>onRecommendBook(b, isMe ? '' : profile.id)}><${Ic} n="send" s=${11}/> Empfehlen</button>
+                ${!isMe && html`<button type="button" className="btn" style=${{padding:'4px 10px',fontSize:12}} disabled=${inMyLib} onClick=${()=>addFromUser(b)}>
+                  <${Ic} n="plus" s=${13}/> ${inMyLib ? 'In Bibliothek' : 'Merkliste'}
+                </button>`}
+              </div>
+            </div>
+
+            <div className="mt-3 pt-2.5" style=${{borderTop:'1px dashed var(--line)'}}>
+              ${itemComments.length > 0 && html`<div className="grid gap-2 mb-2.5">
+                ${itemComments.map(c => html`<div key=${c.id} className="flex items-start justify-between gap-2 text-sm p-2 rounded-lg" style=${{background:'var(--bg)'}}>
+                  <div className="flex items-start gap-2 min-w-0">
+                    <button type="button" className="user-link" onClick=${()=>onOpenProfile(c.uid)}>
+                      <${Avatar} src=${c.authorAvatar} name=${c.authorName} size=${24}/>
+                    </button>
+                    <div className="min-w-0">
+                      <button type="button" className="user-link font-semibold text-xs" onClick=${()=>onOpenProfile(c.uid)}>
+                        <span className="u-name">${c.authorName}</span>
+                      </button> <span className="mut text-xs">· ${timeAgo(c.at)}</span>
+                      <p className="m-0 mt-0.5 text-sm break-words">${c.text}</p>
+                    </div>
+                  </div>
+                  ${user && (c.uid === user.uid || profile.id === user.uid) && html`<button type="button" className="mut hover:text-red-500 bg-transparent border-0 cursor-pointer text-xs px-1" title="Kommentar löschen" onClick=${()=>onRemoveBookComment(c.id)}>×</button>`}
+                </div>`)}
+              </div>`}
+              <div className="flex gap-2">
+                <input className="inp" style=${{padding:'5px 9px',fontSize:13}} placeholder=${isMe ? 'Notiz oder Antwort hinzufügen …' : `Kommentar unter ${profile.name}s Buch schreiben …`} value=${bookDrafts[entryKey]||''} onInput=${e=>setBookDrafts(x=>({...x,[entryKey]:e.target.value}))} onKeyDown=${e=>{if(e.key==='Enter'){e.preventDefault();handleBookComment(entryKey);}}}/>
+                <button type="button" className="btn" style=${{padding:'5px 10px',fontSize:12}} disabled=${!(bookDrafts[entryKey]||'').trim()} onClick=${()=>handleBookComment(entryKey)}>Senden</button>
+              </div>
+            </div>
+          </article>`;
+        })}
+      </div>
+    `}
+  </div>`;
+}
+
+function FriendsFeed({
+  d, upd, user, ps, comments, incomingRecs,
+  followingIds, myLikes, likeCounts,
+  onOpenProfile, onToggleFriend, onToggleLike,
+  onSubmitBookComment, onRemoveBookComment,
+  onRecommendBook, onSwitchToProfile, onNotify
+}) {
   const [drafts, setDrafts] = useState({});
   const [view, setView] = useState('feed');
   const [filter, setFilter] = useState('all');
-  const [msg, setMsg] = useState('');
+  const [err, setErr] = useState('');
 
   if (!isFirebaseConfigured) {
     return html`<div className="card p-5">
@@ -1266,71 +1570,17 @@ function FriendsFeed({d, upd, user, ps, comments, incomingRecs, onRecommendBook,
   if (!user) {
     return html`<div className="card p-6 text-center">
       <h3 className="serif text-2xl font-medium mt-0 mb-2">Freunde-Feed</h3>
-      <p className="mut text-sm max-w-md mx-auto mb-5">Melde dich mit Google an, um die Lese-Logs deiner Freunde zu verfolgen, Bewertungen zu liken und Buchempfehlungen auszutauschen.</p>
-      <button className="btn p" onClick=${()=>signInWithPopup(auth, provider).catch(e=>setMsg(e.message))}><${Ic} n="user" s=${15}/> Mit Google anmelden</button>
-      ${msg && html`<p className="bad text-sm mt-3 mb-0">${msg}</p>`}
+      <p className="mut text-sm max-w-md mx-auto mb-5">Melde dich mit Google an, um die Lese-Logs deiner Freunde zu verfolgen, Profile zu besuchen und Buchempfehlungen auszutauschen.</p>
+      <button className="btn p" onClick=${()=>signInWithPopup(auth, provider).catch(e=>setErr(e.message))}><${Ic} n="user" s=${15}/> Mit Google anmelden</button>
+      ${err && html`<p className="bad text-sm mt-3 mb-0">${err}</p>`}
     </div>`;
-  }
-
-  const mine = ps.find(p => p.id === user.uid);
-  const followingIds = (mine && Array.isArray(mine.following)) ? mine.following : [];
-  const currentAvatar = d.avatar || (mine && mine.avatar) || user.photoURL || '📚';
-  const myName = (mine && mine.name) || user.displayName || 'Leseratte';
-
-  const savePartialMine = async patch => {
-    const base = mine || {
-      name: myName,
-      emailLower: (user.email || '').toLowerCase(),
-      avatar: currentAvatar,
-      at: Date.now(),
-      liked: [],
-      following: [],
-      top5: [],
-      books: []
-    };
-    await setDoc(doc(db, 'profiles', user.uid), {...base, ...patch});
-  };
-
-  async function toggleFriend(targetUid) {
-    const next = followingIds.includes(targetUid)
-      ? followingIds.filter(id => id !== targetUid)
-      : [...followingIds, targetUid];
-    try {
-      await savePartialMine({following: next});
-      const target = ps.find(p => p.id === targetUid);
-      setMsg(next.includes(targetUid)
-        ? `${target ? target.name : 'Nutzer'} als Freund hinzugefügt.`
-        : `${target ? target.name : 'Nutzer'} entfernt.`);
-    } catch (e) { setMsg(e.message); }
-  }
-
-  async function toggleLike(entryKey) {
-    const cur = mine ? (mine.liked || []) : [];
-    const next = cur.includes(entryKey) ? cur.filter(x => x !== entryKey) : [...cur, entryKey];
-    try { await savePartialMine({liked: next}); }
-    catch (e) { setMsg('Like fehlgeschlagen: ' + e.message); }
   }
 
   async function submitComment(item) {
     const text = (drafts[item.key] || '').trim();
     if (!text) return;
     setDrafts(x => ({...x, [item.key]: ''}));
-    try {
-      await addDoc(collection(db, 'comments'), {
-        entryKey: item.key,
-        targetUid: item.userId,
-        uid: user.uid,
-        authorName: myName.slice(0, 30),
-        authorAvatar: currentAvatar,
-        text: text.slice(0, 500),
-        at: Date.now()
-      });
-    } catch (e) { setMsg('Kommentar konnte nicht gesendet werden: ' + e.message); }
-  }
-
-  async function removeComment(commentId) {
-    try { await deleteDoc(doc(db, 'comments', commentId)); }
-    catch (e) { setMsg(e.message); }
+    await onSubmitBookComment(item.key, item.userId, text);
   }
 
   const acceptRecommendation = async rec => {
@@ -1344,7 +1594,7 @@ function FriendsFeed({d, upd, user, ps, comments, incomingRecs, onRecommendBook,
       }, ...d.books]});
     }
     try { await updateDoc(doc(db, 'recommendations', rec.id), {dismissed: true}); } catch (e) {}
-    setMsg(`„${b.title}“ auf deine Merkliste gesetzt.`);
+    if (onNotify) onNotify(`„${b.title}“ auf deine Merkliste gesetzt.`);
   };
 
   const dismissRecommendation = async recId => {
@@ -1361,12 +1611,8 @@ function FriendsFeed({d, upd, user, ps, comments, incomingRecs, onRecommendBook,
   const addFromFriend = b => {
     if (myTitles.has(b.title.toLowerCase())) return;
     upd({books: [{id: uid(), title: b.title, author: b.author, cat: b.cat || 'Sachbuch', status: 'Merkliste', rating: 0, cover: b.cover || '', kw: (b.kw || []).slice(0, 5), s: [], w: [], fazit: '', comment: '', updatedAt: Date.now()}, ...d.books]});
-    setMsg(`„${b.title}“ auf deine Merkliste gesetzt.`);
+    if (onNotify) onNotify(`„${b.title}“ auf deine Merkliste gesetzt.`);
   };
-
-  const likeCounts = {};
-  ps.forEach(p => (p.liked || []).forEach(k => likeCounts[k] = (likeCounts[k] || 0) + 1));
-  const myLikes = new Set((mine && mine.liked) || []);
 
   const commentsByEntry = {};
   comments.forEach(c => {
@@ -1411,8 +1657,11 @@ function FriendsFeed({d, upd, user, ps, comments, incomingRecs, onRecommendBook,
           return html`<div key=${rec.id} className="card p-4" style=${{borderColor:'var(--acc)'}}>
             <div className="flex items-center justify-between gap-2 mb-2.5">
               <div className="flex items-center gap-2 text-sm">
-                <${Avatar} src=${rec.fromAvatar} name=${rec.fromName} size=${28}/>
-                <span><b>${rec.fromName}</b> empfiehlt dir dieses Buch</span>
+                <button type="button" className="user-link" onClick=${()=>onOpenProfile(rec.fromUid)}>
+                  <${Avatar} src=${rec.fromAvatar} name=${rec.fromName} size=${28}/>
+                  <b className="u-name">${rec.fromName}</b>
+                </button>
+                <span>empfiehlt dir dieses Buch</span>
               </div>
               <span className="mut text-xs">${timeAgo(rec.at)}</span>
             </div>
@@ -1438,15 +1687,13 @@ function FriendsFeed({d, upd, user, ps, comments, incomingRecs, onRecommendBook,
     <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
       <div className="flex flex-wrap gap-2">
         <button className=${'btn '+(view==='feed'?'p':'')} onClick=${()=>setView('feed')}>Activity-Feed (${feedItems.length})</button>
-        <button className=${'btn '+(view==='shelf'?'p':'')} onClick=${()=>setView('shelf')}>Freunde (${myFriends.length || others.length})</button>
+        <button className=${'btn '+(view==='shelf'?'p':'')} onClick=${()=>setView('shelf')}>Freunde-Profile (${myFriends.length || others.length})</button>
         <button type="button" className="btn" onClick=${onSwitchToProfile}><${Ic} n="users" s=${14}/> Freunde suchen</button>
       </div>
       ${view === 'feed' && html`<div className="flex flex-wrap gap-1.5">
         ${[['all','Alle Logs'],['friends','Freunde & Ich'],['reviews','Mit Text']].map(([k,l]) => html`<button key=${k} className=${'chip k '+(filter===k?'on':'')} onClick=${()=>setFilter(k)}>${l}</button>`)}
       </div>`}
     </div>
-
-    ${msg && html`<p className="text-sm good mb-4">${msg}</p>`}
 
     ${view === 'feed' ? html`
       ${!feedItems.length && html`<div className="card p-6 text-center">
@@ -1462,15 +1709,16 @@ function FriendsFeed({d, upd, user, ps, comments, incomingRecs, onRecommendBook,
           const itemComments = commentsByEntry[item.key] || [];
           return html`<article key=${item.key} className="card p-5 book" style=${{'--c':catCol(b.cat)}}>
             <div className="flex items-center justify-between gap-2 mb-3 pb-2.5" style=${{borderBottom:'1px dashed var(--line)'}}>
-              <div className="flex items-center gap-2.5">
-                <${Avatar} src=${item.userAvatar} name=${item.userName} size=${34}/>
-                <div className="text-sm">
-                  <span className="font-bold">${item.userName}</span>${item.isMe && html` <span className="mut text-xs">(Du)</span>`}
-                  <span className="mut"> ${actionLabel(b.status)}</span>
-                </div>
+              <div className="flex items-center gap-2 text-sm flex-wrap">
+                <button type="button" className="user-link" title="Profil & Pinnwand öffnen" onClick=${()=>onOpenProfile(item.userId)}>
+                  <${Avatar} src=${item.userAvatar} name=${item.userName} size=${34}/>
+                  <span className="font-bold u-name">${item.userName}</span>
+                </button>
+                ${item.isMe && html`<span className="mut text-xs">(Du)</span>`}
+                <span className="mut">${actionLabel(b.status)}</span>
               </div>
               <div className="flex items-center gap-2">
-                ${!item.isMe && !item.isFriend && html`<button type="button" className="chip" style=${{fontSize:11}} onClick=${()=>toggleFriend(item.userId)}>+ Freund</button>`}
+                ${!item.isMe && !item.isFriend && html`<button type="button" className="chip" style=${{fontSize:11}} onClick=${()=>onToggleFriend(item.userId)}>+ Freund</button>`}
                 <span className="mut text-xs">${timeAgo(b.at)}</span>
               </div>
             </div>
@@ -1504,7 +1752,7 @@ function FriendsFeed({d, upd, user, ps, comments, incomingRecs, onRecommendBook,
 
             <div className="flex flex-wrap items-center justify-between gap-2 mt-4 pt-2.5" style=${{borderTop:'1px solid var(--line)'}}>
               <div className="flex items-center gap-2">
-                <button type="button" className="chip" style=${liked?{background:'var(--acc)',color:'var(--accfg)'}:{}} onClick=${()=>toggleLike(item.key)}>
+                <button type="button" className="chip" style=${liked?{background:'var(--acc)',color:'var(--accfg)'}:{}} onClick=${()=>onToggleLike(item.key)}>
                   <${Ic} n="heart" s=${13} fill=${liked}/> ${count > 0 ? count : 'Gefällt mir'}
                 </button>
                 <span className="mut text-xs inline-flex items-center gap-1"><${Ic} n="chat" s=${13}/> ${itemComments.length}</span>
@@ -1521,13 +1769,17 @@ function FriendsFeed({d, upd, user, ps, comments, incomingRecs, onRecommendBook,
               ${itemComments.length > 0 && html`<div className="grid gap-2 mb-2.5">
                 ${itemComments.map(c => html`<div key=${c.id} className="flex items-start justify-between gap-2 text-sm p-2 rounded-lg" style=${{background:'var(--bg)'}}>
                   <div className="flex items-start gap-2 min-w-0">
-                    <${Avatar} src=${c.authorAvatar} name=${c.authorName} size=${24}/>
+                    <button type="button" className="user-link" onClick=${()=>onOpenProfile(c.uid)}>
+                      <${Avatar} src=${c.authorAvatar} name=${c.authorName} size=${24}/>
+                    </button>
                     <div className="min-w-0">
-                      <span className="font-semibold text-xs">${c.authorName}</span> <span className="mut text-xs">· ${timeAgo(c.at)}</span>
+                      <button type="button" className="user-link font-semibold text-xs" onClick=${()=>onOpenProfile(c.uid)}>
+                        <span className="u-name">${c.authorName}</span>
+                      </button> <span className="mut text-xs">· ${timeAgo(c.at)}</span>
                       <p className="m-0 mt-0.5 text-sm break-words">${c.text}</p>
                     </div>
                   </div>
-                  ${(c.uid === user.uid || item.userId === user.uid) && html`<button type="button" className="mut hover:text-red-500 bg-transparent border-0 cursor-pointer text-xs px-1" title="Kommentar löschen" onClick=${()=>removeComment(c.id)}>×</button>`}
+                  ${(c.uid === user.uid || item.userId === user.uid) && html`<button type="button" className="mut hover:text-red-500 bg-transparent border-0 cursor-pointer text-xs px-1" title="Kommentar löschen" onClick=${()=>onRemoveBookComment(c.id)}>×</button>`}
                 </div>`)}
               </div>`}
               <div className="flex gap-2">
@@ -1542,24 +1794,31 @@ function FriendsFeed({d, upd, user, ps, comments, incomingRecs, onRecommendBook,
       ${!others.length && html`<p className="mut text-center py-8">Noch keine anderen Nutzer angemeldet. Gehe auf <b>„Profil“</b> und kopiere den Einladungslink für deine Freunde!</p>`}
       <div className="grid gap-4">${(myFriends.length ? myFriends : others).map(p => {
         const bs = conv(p), pe = persona(bs), rt = bs.filter(b=>b.rating>0), sh = bs.filter(b=>myTitles.has(b.title.toLowerCase())).length;
+        const matchPct = calcTasteMatch(d.books, bs);
         const topKws = countTags(bs, 'kw').slice(0, 5);
         const friendTop5 = Array.isArray(p.top5) ? p.top5 : [];
         const isFriend = followingIds.includes(p.id);
         return html`<div key=${p.id} className="card p-5">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <button type="button" className="user-link" onClick=${()=>onOpenProfile(p.id)}>
               <${Avatar} src=${p.avatar || pe.emoji} name=${p.name} size=${52}/>
               <div>
-                <div className="serif text-xl font-semibold">${p.name}</div>
+                <div className="serif text-xl font-semibold u-name">${p.name}</div>
                 <div className="text-sm" style=${{color:'var(--acc)'}}>${pe.emoji} ${pe.name}</div>
               </div>
-            </div>
-            <button type="button" className=${'btn '+(isFriend?'g':'p')} style=${{padding:'5px 11px',fontSize:12}} onClick=${()=>toggleFriend(p.id)}>
-              <${Ic} n=${isFriend?'check':'plus'} s=${13}/> ${isFriend ? 'Befreundet' : 'Hinzufügen'}
             </button>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button type="button" className="btn" style=${{padding:'5px 11px',fontSize:12}} onClick=${()=>onOpenProfile(p.id)}>Profil & Pinnwand</button>
+              <button type="button" className=${'btn '+(isFriend?'g':'p')} style=${{padding:'5px 11px',fontSize:12}} onClick=${()=>onToggleFriend(p.id)}>
+                <${Ic} n=${isFriend?'check':'plus'} s=${13}/> ${isFriend ? 'Befreundet' : 'Hinzufügen'}
+              </button>
+            </div>
           </div>
           <p className="mut text-sm mt-3 mb-2">${pe.desc}</p>
-          <p className="text-sm mt-0 mb-3">${bs.length} Bücher · Ø ${rt.length?fmtNum(avg(rt.map(b=>b.rating)),1):'–'} ★${sh?' · '+sh+' gemeinsam':''}</p>
+          <p className="text-sm mt-0 mb-3">
+            ${bs.length} Bücher · Ø ${rt.length?fmtNum(avg(rt.map(b=>b.rating)),1):'–'} ★${sh?' · '+sh+' gemeinsam':''}
+            ${matchPct !== null && html` · <span className="good font-semibold">${matchPct} % Match</span>`}
+          </p>
 
           ${friendTop5.length > 0 && html`<div className="mb-3 p-3 rounded-xl" style=${{background:'var(--bg)',border:'1.5px solid var(--line)'}}>
             <div className="text-xs font-semibold uppercase tracking-wider mut mb-2">Top 5 Favoriten von ${p.name}</div>
@@ -1574,21 +1833,14 @@ function FriendsFeed({d, upd, user, ps, comments, incomingRecs, onRecommendBook,
             </div>
           </div>`}
 
-          ${topKws.length > 0 && html`<div className="flex flex-wrap gap-1.5 mb-3">${topKws.map(([t]) => html`<span key=${t} className="kw-pill">#${t}</span>`)}</div>`}
-          <details><summary className="cursor-pointer text-sm font-medium">Komplette Bücherliste (${bs.length})</summary><div className="grid gap-2 mt-2.5">${[...bs].sort((a,b)=>b.rating-a.rating).map((b,i) => html`<div key=${i} className="flex justify-between items-center gap-2 text-sm">
-            <div className="flex items-center gap-2 min-w-0">
-              <${BookCover} src=${b.cover} title=${b.title} author=${b.author} cat=${b.cat} w=${28} h=${42}/>
-              <span className="truncate">${b.title} <span className="mut">· ${b.status}</span></span>
-            </div>
-            <${Stars} v=${b.rating} s=${13} showNum=${true}/>
-          </div>`)}</div></details>
+          ${topKws.length > 0 && html`<div className="flex flex-wrap gap-1.5">${topKws.map(([t]) => html`<span key=${t} className="kw-pill">#${t}</span>`)}</div>`}
         </div>`;
       })}</div>
     `}
   </div>`;
 }
 
-function Profile({d, upd, user, ps, autoSync, setAutoSync, restoreFromCloud, onWipe}) {
+function Profile({d, upd, user, ps, autoSync, setAutoSync, restoreFromCloud, onOpenProfile, onWipe}) {
   const [friendQ, setFriendQ] = useState('');
   const [copied, setCopied] = useState(false);
   const [nm, setNm] = useState('');
@@ -1745,6 +1997,7 @@ function Profile({d, upd, user, ps, autoSync, setAutoSync, restoreFromCloud, onW
               <button type="button" className="btn" style=${{padding:'4px 9px',fontSize:12}} onClick=${()=>avFile.current.click()}><${Ic} n="cam" s=${13}/> Bild hochladen</button>
               <input ref=${avFile} type="file" accept="image/*" hidden onChange=${onAvatarFile}/>
               ${user.photoURL && html`<button type="button" className="btn" style=${{padding:'4px 9px',fontSize:12}} onClick=${()=>setAvatarChoice(user.photoURL)}>Google-Bild</button>`}
+              <button type="button" className="btn" style=${{padding:'4px 9px',fontSize:12}} onClick=${()=>onOpenProfile(user.uid)}>Eigene Pinnwand ansehen</button>
             </div>
           </div>
         </div>
@@ -1819,13 +2072,13 @@ function Profile({d, upd, user, ps, autoSync, setAutoSync, restoreFromCloud, onW
           ${searchResults.map(p => {
             const bs = conv(p), pe = persona(bs), isFriend = followingIds.includes(p.id);
             return html`<div key=${p.id} className="flex items-center justify-between gap-3 p-2.5 rounded-xl" style=${{background:'var(--bg)',border:'1.5px solid var(--line)'}}>
-              <div className="flex items-center gap-2.5 min-w-0">
+              <button type="button" className="user-link min-w-0" onClick=${()=>onOpenProfile(p.id)}>
                 <${Avatar} src=${p.avatar || pe.emoji} name=${p.name} size=${38}/>
                 <div className="min-w-0">
-                  <div className="font-semibold text-sm truncate">${p.name}</div>
+                  <div className="font-semibold text-sm truncate u-name">${p.name}</div>
                   <div className="mut text-xs truncate">${pe.emoji} ${pe.name} · ${bs.length} Bücher</div>
                 </div>
-              </div>
+              </button>
               <button type="button" className=${'btn '+(isFriend?'g':'p')} style=${{padding:'5px 11px',fontSize:12,flexShrink:0}} onClick=${()=>toggleFriend(p.id)}>
                 <${Ic} n=${isFriend?'check':'plus'} s=${13}/> ${isFriend ? 'Befreundet' : 'Hinzufügen'}
               </button>
@@ -1839,8 +2092,10 @@ function Profile({d, upd, user, ps, autoSync, setAutoSync, restoreFromCloud, onW
         <div className="text-xs font-semibold uppercase tracking-wider mut mb-2">Deine Freunde (${myFriends.length})</div>
         <div className="flex flex-wrap gap-2">
           ${myFriends.map(f => html`<span key=${f.id} className="kw-pill inline-flex items-center gap-1.5">
-            <${Avatar} src=${f.avatar} name=${f.name} size=${18}/>
-            <span>${f.name}</span>
+            <button type="button" className="user-link" onClick=${()=>onOpenProfile(f.id)}>
+              <${Avatar} src=${f.avatar} name=${f.name} size=${18}/>
+              <span className="u-name">${f.name}</span>
+            </button>
             <button type="button" className="mut hover:text-red-500 bg-transparent border-0 cursor-pointer p-0 ml-1" title="Entfernen" onClick=${()=>toggleFriend(f.id)}>×</button>
           </span>`)}
         </div>
@@ -1865,14 +2120,16 @@ function App() {
     };
   });
   const [tab, setTab] = useState('lib');
+  const [viewingUid, setViewingUid] = useState(null);
   const [msg, setMsg] = useState('');
   const [user, setUser] = useState(null);
   const [cloudLoaded, setCloudLoaded] = useState(false);
   const [autoSync, setAutoSync] = useState(true);
   const [ps, setPs] = useState([]);
   const [comments, setComments] = useState([]);
+  const [wallPosts, setWallPosts] = useState([]);
   const [recsInbox, setRecsInbox] = useState([]);
-  const [recBook, setRecBook] = useState(null);
+  const [recState, setRecState] = useState(null);
 
   useEffect(() => save(d), [d]);
 
@@ -1971,12 +2228,15 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (!db || !user) { setPs([]); setComments([]); setRecsInbox([]); return; }
+    if (!db || !user) { setPs([]); setComments([]); setWallPosts([]); setRecsInbox([]); return; }
     const unsubP = onSnapshot(collection(db, 'profiles'), snap => {
       setPs(snap.docs.map(z => ({id: z.id, ...z.data()})));
     }, () => {});
     const unsubC = onSnapshot(collection(db, 'comments'), snap => {
       setComments(snap.docs.map(z => ({id: z.id, ...z.data()})));
+    }, () => {});
+    const unsubW = onSnapshot(collection(db, 'wall_posts'), snap => {
+      setWallPosts(snap.docs.map(z => ({id: z.id, ...z.data()})));
     }, () => {});
     const unsubR = onSnapshot(collection(db, 'recommendations'), snap => {
       const list = snap.docs
@@ -1985,7 +2245,7 @@ function App() {
         .sort((a, b) => (b.at || 0) - (a.at || 0));
       setRecsInbox(list);
     }, () => {});
-    return () => { unsubP(); unsubC(); unsubR(); };
+    return () => { unsubP(); unsubC(); unsubW(); unsubR(); };
   }, [user]);
 
   const mine = user && ps.find(p => p.id === user.uid);
@@ -2020,6 +2280,94 @@ function App() {
   const upd = p => setD(x => ({...x, ...p}));
   const hasSample = d.books.some(b => b.sample);
   const followingIds = (mine && Array.isArray(mine.following)) ? mine.following : [];
+  const currentAvatar = d.avatar || (mine && mine.avatar) || (user && user.photoURL) || '📚';
+  const myName = (mine && mine.name) || (user && user.displayName) || 'Leseratte';
+
+  const savePartialMine = async patch => {
+    if (!db || !user) return;
+    const base = mine || {
+      name: myName,
+      emailLower: (user.email || '').toLowerCase(),
+      avatar: currentAvatar,
+      at: Date.now(),
+      liked: [],
+      following: [],
+      top5: [],
+      books: []
+    };
+    await setDoc(doc(db, 'profiles', user.uid), {...base, ...patch});
+  };
+
+  const handleToggleFriend = async targetUid => {
+    const next = followingIds.includes(targetUid)
+      ? followingIds.filter(id => id !== targetUid)
+      : [...followingIds, targetUid];
+    try {
+      await savePartialMine({following: next});
+      const target = ps.find(p => p.id === targetUid);
+      setMsg(next.includes(targetUid)
+        ? `${target ? target.name : 'Nutzer'} als Freund hinzugefügt.`
+        : `${target ? target.name : 'Nutzer'} entfernt.`);
+    } catch (e) { setMsg(e.message); }
+  };
+
+  const handleToggleLike = async entryKey => {
+    const cur = mine ? (mine.liked || []) : [];
+    const next = cur.includes(entryKey) ? cur.filter(x => x !== entryKey) : [...cur, entryKey];
+    try { await savePartialMine({liked: next}); }
+    catch (e) { setMsg('Like fehlgeschlagen: ' + e.message); }
+  };
+
+  const handleSubmitBookComment = async (entryKey, targetUid, text) => {
+    if (!db || !user || !text.trim()) return;
+    try {
+      await addDoc(collection(db, 'comments'), {
+        entryKey,
+        targetUid,
+        uid: user.uid,
+        authorName: myName.slice(0, 30),
+        authorAvatar: currentAvatar,
+        text: text.trim().slice(0, 500),
+        at: Date.now()
+      });
+    } catch (e) { setMsg('Kommentar konnte nicht gesendet werden: ' + e.message); }
+  };
+
+  const handleRemoveBookComment = async commentId => {
+    try { await deleteDoc(doc(db, 'comments', commentId)); }
+    catch (e) { setMsg(e.message); }
+  };
+
+  const handleSubmitWallPost = async (profileUid, text) => {
+    if (!db || !user || !text.trim()) return;
+    try {
+      await addDoc(collection(db, 'wall_posts'), {
+        profileUid,
+        authorUid: user.uid,
+        authorName: myName.slice(0, 30),
+        authorAvatar: currentAvatar,
+        text: text.trim().slice(0, 600),
+        at: Date.now()
+      });
+    } catch (e) { setMsg('Pinnwand-Eintrag fehlgeschlagen: ' + e.message); }
+  };
+
+  const handleRemoveWallPost = async postId => {
+    try { await deleteDoc(doc(db, 'wall_posts', postId)); }
+    catch (e) { setMsg(e.message); }
+  };
+
+  const openUserProfile = targetUid => {
+    if (!targetUid) return;
+    setViewingUid(targetUid);
+    setTab('fr');
+    window.scrollTo({top: 0, behavior: 'smooth'});
+  };
+
+  const likeCounts = {};
+  ps.forEach(p => (p.liked || []).forEach(k => likeCounts[k] = (likeCounts[k] || 0) + 1));
+  const myLikes = new Set((mine && mine.liked) || []);
+  const viewedProfile = viewingUid ? ps.find(p => p.id === viewingUid) : null;
 
   const wipe = async () => {
     try { localStorage.removeItem(KEY); } catch(e) {}
@@ -2046,25 +2394,79 @@ function App() {
         ['dna', 'Lese-DNA', 0],
         ['fr', 'Freunde', recsInbox.length],
         ['prof', 'Profil', 0]
-      ].map(([k, l, badge]) => html`<button key=${k} className=${'tab '+(tab===k?'on':'')} onClick=${()=>setTab(k)}>
+      ].map(([k, l, badge]) => html`<button key=${k} className=${'tab '+(tab===k?'on':'')} onClick=${()=>{ setTab(k); if (k === 'fr') setViewingUid(null); }}>
         <span>${l}</span>
         ${badge > 0 && html`<span className="badge-dot">${badge}</span>`}
       </button>`)}
     </nav>
 
-    ${tab === 'lib' ? html`<${Library} d=${d} upd=${upd} onRecommendBook=${b=>setRecBook(b)} onNotify=${m=>setMsg(m)}/>`
+    ${tab === 'lib' ? html`<${Library} d=${d} upd=${upd} onRecommendBook=${b=>setRecState({book: b, toUid: ''})} onNotify=${m=>setMsg(m)}/>`
       : tab === 'lab' ? html`<${Lab} d=${d} upd=${upd}/>`
       : tab === 'dna' ? html`<${Dna} d=${d}/>`
-      : tab === 'fr' ? html`<${FriendsFeed} d=${d} upd=${upd} user=${user} ps=${ps} comments=${comments} incomingRecs=${recsInbox} onRecommendBook=${b=>setRecBook(b)} onSwitchToProfile=${()=>setTab('prof')}/>`
-      : html`<${Profile} d=${d} upd=${upd} user=${user} ps=${ps} autoSync=${autoSync} setAutoSync=${setAutoSync} restoreFromCloud=${data=>restoreFromCloud(data, user && user.uid)} onWipe=${wipe}/>`}
+      : tab === 'fr' ? (
+        viewingUid
+          ? html`<${UserProfileView}
+              profile=${viewedProfile}
+              user=${user}
+              d=${d}
+              upd=${upd}
+              ps=${ps}
+              comments=${comments}
+              wallPosts=${wallPosts}
+              followingIds=${followingIds}
+              myLikes=${myLikes}
+              likeCounts=${likeCounts}
+              onBack=${()=>setViewingUid(null)}
+              onOpenProfile=${openUserProfile}
+              onToggleFriend=${handleToggleFriend}
+              onToggleLike=${handleToggleLike}
+              onSubmitBookComment=${handleSubmitBookComment}
+              onRemoveBookComment=${handleRemoveBookComment}
+              onSubmitWallPost=${handleSubmitWallPost}
+              onRemoveWallPost=${handleRemoveWallPost}
+              onRecommendBook=${(b, toUid)=>setRecState({book: b, toUid: toUid || ''})}
+              onNotify=${m=>setMsg(m)}
+            />`
+          : html`<${FriendsFeed}
+              d=${d}
+              upd=${upd}
+              user=${user}
+              ps=${ps}
+              comments=${comments}
+              incomingRecs=${recsInbox}
+              followingIds=${followingIds}
+              myLikes=${myLikes}
+              likeCounts=${likeCounts}
+              onOpenProfile=${openUserProfile}
+              onToggleFriend=${handleToggleFriend}
+              onToggleLike=${handleToggleLike}
+              onSubmitBookComment=${handleSubmitBookComment}
+              onRemoveBookComment=${handleRemoveBookComment}
+              onRecommendBook=${b=>setRecState({book: b, toUid: ''})}
+              onSwitchToProfile=${()=>setTab('prof')}
+              onNotify=${m=>setMsg(m)}
+            />`
+      )
+      : html`<${Profile}
+          d=${d}
+          upd=${upd}
+          user=${user}
+          ps=${ps}
+          autoSync=${autoSync}
+          setAutoSync=${setAutoSync}
+          restoreFromCloud=${data=>restoreFromCloud(data, user && user.uid)}
+          onOpenProfile=${openUserProfile}
+          onWipe=${wipe}
+        />`}
 
-    ${recBook && html`<${RecommendModal}
-      book=${recBook}
+    ${recState && html`<${RecommendModal}
+      book=${recState.book}
+      initialRecipientUid=${recState.toUid}
       user=${user}
       ps=${ps}
       followingIds=${followingIds}
-      onClose=${()=>setRecBook(null)}
-      onSent=${name => { setRecBook(null); setMsg(`Buchempfehlung an ${name} gesendet!`); }}
+      onClose=${()=>setRecState(null)}
+      onSent=${name => { setRecState(null); setMsg(`Buchempfehlung an ${name} gesendet!`); }}
     />`}
   </div>`;
 }
