@@ -157,8 +157,6 @@ const P = {
   plus:'M5 12h14M12 5v14',
   x:'M18 6 6 18M6 6l12 12',
   trash:'M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2',
-  dl:'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3',
-  ul:'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12',
   sp:'M12 3l1.9 5.8L20 10.7l-6.1 1.9L12 18.5l-1.9-5.9L4 10.7l6.1-1.9z',
   pen:'M17 3a2.8 2.8 0 0 1 4 4L7.5 20.5 2 22l1.5-5.5z',
   search:'M21 21l-4.3-4.3M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z',
@@ -170,7 +168,8 @@ const P = {
   img:'M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zM8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM21 15l-5-5L5 21',
   cam:'M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
   check:'M20 6L9 17l-5-5',
-  copy:'M8 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-2M10 2h8a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z'
+  copy:'M8 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-2M10 2h8a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z',
+  cloud:'M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z'
 };
 
 const Ic = ({n, s=16, fill}) => html`<svg width=${s} height=${s} viewBox="0 0 24 24" fill=${fill?'currentColor':'none'} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d=${P[n]}/></svg>`;
@@ -230,9 +229,6 @@ function compressAvatar(file) {
   });
 }
 
-// =========================================================================
-// PRÄZISE BUCHCOVER-SUCHE MIT AUTOREN- & TITEL-ABGLEICH (KEINE FALSCHEN TREFFER)
-// =========================================================================
 const normText = str => (str || '')
   .toLowerCase()
   .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -268,23 +264,20 @@ async function searchBookCovers(title, author) {
     const nTitle = normText(candTitle);
     const nAuthors = normText((candAuthors || []).join(' '));
 
-    // Lektürehilfen / Sekundärliteratur aussortieren, wenn nicht explizit gesucht
     for (const noise of GUIDE_NOISE) {
       if (nTitle.includes(noise) && !nQueryTitle.includes(noise)) return;
     }
 
-    // Strenge Autorenprüfung: Nachname muss vorkommen, falls Autor eingegeben wurde
     if (authorLastName) {
       if (!nAuthors || !nAuthors.includes(authorLastName)) return;
     }
 
-    // Titel-Abgleich
     let score = 0;
     if (nTitle === nQueryTitle) score += 60;
     else if (nTitle.startsWith(nQueryTitle + ' ') || nTitle.startsWith(nQueryTitle)) score += 45;
     else if (nTitle.includes(nQueryTitle)) score += 30;
     else if (titleWords.length > 0 && titleWords.every(w => nTitle.includes(w))) score += 20;
-    else return; // Titel passt nicht
+    else return;
 
     if (authorLastName && nAuthors.includes(authorLastName)) score += 25;
     if (authorParts.length > 1 && authorParts.every(p => nAuthors.includes(p))) score += 10;
@@ -327,7 +320,6 @@ async function searchBookCovers(title, author) {
     }
   }
 
-  // Fallback ohne Anführungszeichen, falls strenge Phrasensuche zu wenig ergab
   if (candidates.length < 2 && qAuthor) {
     try {
       const gbLoose = `intitle:${qTitle}+inauthor:${authorLastName}`;
@@ -752,10 +744,7 @@ function Dna({d}) {
   </div>`;
 }
 
-// =========================================================================
-// LETTERBOXD-STYLE FREUNDE-FEED, FREUNDES-SUCHE, TOP 5, LIKES & KOMMENTARE
-// =========================================================================
-function Friends({d, upd, user}) {
+function Friends({d, upd, user, cloudLoaded, restoreFromCloud}) {
   const [ps, setPs] = useState([]);
   const [comments, setComments] = useState([]);
   const [drafts, setDrafts] = useState({});
@@ -792,6 +781,7 @@ function Friends({d, upd, user}) {
   const top5Ids = d.top5 || [];
   const myTop5Books = top5Ids.map(id => d.books.find(b => b.id === id)).filter(Boolean);
   const followingIds = (mine && Array.isArray(mine.following)) ? mine.following : [];
+  const onlySample = d.books.length > 0 && d.books.every(b => b.sample);
 
   const buildPayload = (overrides = {}) => {
     const resolvedTop5 = (overrides.top5Ids || top5Ids)
@@ -819,12 +809,12 @@ function Friends({d, upd, user}) {
   };
 
   useEffect(() => {
-    if (!db || !user || !mine || !autoSync) return;
+    if (!db || !user || !mine || !autoSync || !cloudLoaded || onlySample) return;
     const t = setTimeout(() => {
       setDoc(doc(db, 'profiles', user.uid), buildPayload()).catch(() => {});
     }, 900);
     return () => clearTimeout(t);
-  }, [d.books, d.top5, d.avatar, autoSync]);
+  }, [d.books, d.top5, d.avatar, autoSync, cloudLoaded]);
 
   if (!isFirebaseConfigured) {
     return html`<div className="card p-5">
@@ -836,7 +826,7 @@ function Friends({d, upd, user}) {
   if (!user) {
     return html`<div className="card p-6 text-center">
       <h3 className="serif text-2xl font-medium mt-0 mb-2">Mit Google anmelden</h3>
-      <p className="mut text-sm max-w-md mx-auto mb-5">Melde dich mit deinem Google-Konto an, um Freunde zu suchen, dein Profilbild und deine Top 5 Favoriten einzurichten und Bewertungen zu kommentieren.</p>
+      <p className="mut text-sm max-w-md mx-auto mb-5">Melde dich mit deinem Google-Konto an, um dein Profil und deine Bücher dauerhaft in der Cloud zu sichern, Freunde zu suchen und Bewertungen zu kommentieren.</p>
       <button className="btn p" onClick=${()=>signInWithPopup(auth, provider).catch(e=>setMsg(e.message))}><${Ic} n="user" s=${15}/> Mit Google anmelden</button>
       ${msg && html`<p className="bad text-sm mt-3 mb-0">${msg}</p>`}
     </div>`;
@@ -846,13 +836,19 @@ function Friends({d, upd, user}) {
     setBusy(true); setMsg('');
     try {
       await setDoc(doc(db, 'profiles', user.uid), buildPayload());
-      setMsg('Profil & Bücher im Feed veröffentlicht.');
+      setMsg('Profil & Bücher dauerhaft in der Cloud gespeichert.');
     } catch (e) { setMsg('Speichern fehlgeschlagen: ' + e.message); }
     setBusy(false);
   }
 
+  const pullCloud = () => {
+    if (!mine || !Array.isArray(mine.books) || !mine.books.length) return;
+    restoreFromCloud(mine);
+    setMsg(`${mine.books.length} Bücher aus deinem Google-Cloud-Profil geladen.`);
+  };
+
   const rm = async () => {
-    try { await deleteDoc(doc(db, 'profiles', user.uid)); setMsg('Profil aus dem Feed entfernt.'); }
+    try { await deleteDoc(doc(db, 'profiles', user.uid)); setMsg('Profil aus der Cloud entfernt.'); }
     catch (e) { setMsg(e.message); }
   };
 
@@ -993,9 +989,9 @@ function Friends({d, upd, user}) {
   }).sort((a, b) => (b.book.at || 0) - (a.book.at || 0));
 
   const actionLabel = st => st === 'Gelesen' ? 'hat bewertet' : st === 'Lese ich' ? 'liest gerade' : 'will lesen';
+  const cloudCount = mine && Array.isArray(mine.books) ? mine.books.length : 0;
 
   return html`<div>
-    <!-- FREUNDE SUCHEN & HINZUFÜGEN -->
     <div className="card p-5 mb-6">
       <div className="flex flex-wrap justify-between items-center gap-2 mb-3">
         <div className="flex items-center gap-2">
@@ -1047,13 +1043,12 @@ function Friends({d, upd, user}) {
       </div>`}
     </div>
 
-    <!-- EIGENES PROFIL & TOP 5 -->
     <div className="card p-5 mb-6">
       <div className="flex flex-wrap justify-between items-start gap-3 mb-4">
         <div className="flex items-center gap-3.5">
           <${Avatar} src=${currentAvatar} name=${nm||user.displayName} size=${58}/>
           <div>
-            <h3 className="text-lg font-semibold m-0">Dein Profil & Top 5 Favoriten</h3>
+            <h3 className="text-lg font-semibold m-0">Dein Profil & Cloud-Sync (${cloudCount} Bücher in Cloud)</h3>
             <p className="mut text-xs m-0 mt-0.5">${user.email}</p>
             <div className="flex flex-wrap gap-1.5 mt-2">
               <button type="button" className="btn" style=${{padding:'4px 9px',fontSize:12}} onClick=${()=>avFile.current.click()}><${Ic} n="cam" s=${13}/> Bild hochladen</button>
@@ -1072,7 +1067,8 @@ function Friends({d, upd, user}) {
 
       <div className="flex flex-wrap items-center gap-2 mb-4">
         <input className="inp" style=${{maxWidth:220}} placeholder="Anzeigename" value=${nm} onInput=${e=>setNm(e.target.value)}/>
-        <button className="btn p" disabled=${busy} onClick=${share}>${mine ? 'Bücher synchronisieren' : 'Bücher im Feed teilen'}</button>
+        <button className="btn p" disabled=${busy} onClick=${share}>${cloudCount ? 'In Cloud speichern' : 'Bücher im Feed teilen'}</button>
+        ${cloudCount > 0 && html`<button type="button" className="btn" onClick=${pullCloud}><${Ic} n="cloud" s=${14}/> Aus Cloud laden (${cloudCount})</button>`}
         ${mine && html`<${Del} label="Profil löschen" onDo=${rm}/>`}
       </div>
 
@@ -1104,12 +1100,11 @@ function Friends({d, upd, user}) {
 
       ${mine && html`<label className="flex items-center gap-2 text-xs mut mt-3 cursor-pointer">
         <input type="checkbox" checked=${autoSync} onChange=${e=>setAutoSync(e.target.checked)}/>
-        Änderungen automatisch mit dem Freunde-Feed synchronisieren
+        Änderungen automatisch auf meinem Google-Konto speichern
       </label>`}
       ${msg && html`<p className="text-sm good mb-0 mt-2">${msg}</p>`}
     </div>
 
-    <!-- LETTERBOXD-FEED & REGALE -->
     <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
       <div className="flex gap-2">
         <button className=${'btn '+(view==='feed'?'p':'')} onClick=${()=>setView('feed')}>Letterboxd-Feed (${feedItems.length})</button>
@@ -1267,20 +1262,87 @@ function App() {
   const [tab, setTab] = useState('lib');
   const [msg, setMsg] = useState('');
   const [user, setUser] = useState(null);
-  const fr = useRef();
+  const [cloudLoaded, setCloudLoaded] = useState(false);
 
   useEffect(() => save(d), [d]);
 
-  // Beim Google-Login automatisch sicherstellen, dass ein auffindbares Profil existiert
+  const restoreFromCloud = (data, uidFallback = 'cloud') => {
+    if (!data || !Array.isArray(data.books)) return;
+    const cloudBooks = data.books.map((b, idx) => ({
+      id: b.id || `${uidFallback}-${idx}`,
+      title: b.t || '',
+      author: b.a || '',
+      cat: b.c || 'Sachbuch',
+      status: b.st || 'Gelesen',
+      rating: b.r || 0,
+      cover: b.cov || '',
+      kw: b.kw || [],
+      s: b.s || [],
+      w: b.w || [],
+      fazit: b.f || '',
+      comment: b.cm || '',
+      updatedAt: b.at || data.at || Date.now()
+    }));
+    setD(prev => {
+      const restoredTop5 = Array.isArray(data.top5)
+        ? data.top5.map(t => t.id).filter(id => cloudBooks.some(cb => cb.id === id))
+        : prev.top5;
+      return {
+        ...prev,
+        books: cloudBooks,
+        top5: restoredTop5,
+        avatar: data.avatar || prev.avatar
+      };
+    });
+  };
+
   useEffect(() => {
     if (!auth) return;
     return onAuthStateChanged(auth, async u => {
       setUser(u);
+      setCloudLoaded(false);
       if (u && db) {
         try {
           const ref = doc(db, 'profiles', u.uid);
           const snap = await getDoc(ref);
-          if (!snap.exists()) {
+          if (snap.exists()) {
+            const data = snap.data();
+            const hasCloudBooks = Array.isArray(data.books) && data.books.length > 0;
+            setD(prev => {
+              const onlySampleOrEmpty = !prev.books.length || prev.books.every(b => b.sample);
+              if (onlySampleOrEmpty && hasCloudBooks) {
+                const cloudBooks = data.books.map((b, idx) => ({
+                  id: b.id || `${u.uid}-${idx}`,
+                  title: b.t || '',
+                  author: b.a || '',
+                  cat: b.c || 'Sachbuch',
+                  status: b.st || 'Gelesen',
+                  rating: b.r || 0,
+                  cover: b.cov || '',
+                  kw: b.kw || [],
+                  s: b.s || [],
+                  w: b.w || [],
+                  fazit: b.f || '',
+                  comment: b.cm || '',
+                  updatedAt: b.at || data.at || Date.now()
+                }));
+                const restoredTop5 = Array.isArray(data.top5)
+                  ? data.top5.map(t => t.id).filter(id => cloudBooks.some(cb => cb.id === id))
+                  : prev.top5;
+                setMsg(`${cloudBooks.length} Bücher aus deinem Google-Konto geladen.`);
+                return {
+                  ...prev,
+                  books: cloudBooks,
+                  top5: restoredTop5,
+                  avatar: data.avatar || prev.avatar
+                };
+              }
+              return {
+                ...prev,
+                avatar: prev.avatar === '📚' && data.avatar ? data.avatar : prev.avatar
+              };
+            });
+          } else {
             await setDoc(ref, {
               name: (u.displayName || 'Leseratte').slice(0, 30),
               emailLower: (u.email || '').toLowerCase(),
@@ -1293,38 +1355,12 @@ function App() {
             });
           }
         } catch (e) {}
+        setCloudLoaded(true);
       }
     });
   }, []);
 
   const upd = p => setD(x => ({...x, ...p}));
-
-  function exp() {
-    const data = JSON.stringify({app:'lese-dna', version:4, exportedAt:new Date().toISOString(), ...d}, null, 2);
-    const filename = 'lese-dna-backup-' + new Date().toISOString().slice(0,10) + '.json';
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([data], {type:'application/json'}));
-    a.download = filename;
-    a.click();
-  }
-
-  function imp(e) {
-    const f = e.target.files[0]; if (!f) return;
-    const r = new FileReader();
-    r.onload = () => {
-      try {
-        const j = JSON.parse(r.result);
-        if (!Array.isArray(j.books)) throw 0;
-        setD({
-          books: j.books.map(b=>({kw:[],cover:'',comment:'',s:[],w:[],fazit:'',rating:0,...b,id:b.id||uid()})),
-          top5: j.top5||[], avatar: j.avatar||'📚',
-          cs:j.cs||[], cw:j.cw||[], ckw:j.ckw||[], recs:j.recs||null
-        });
-        setMsg('Backup wiederhergestellt.');
-      } catch(x) { setMsg('Ungültige Backup-Datei.'); }
-    };
-    r.readAsText(f); e.target.value = '';
-  }
 
   const hasSample = d.books.some(b => b.sample);
   const wipe = async () => {
@@ -1335,17 +1371,13 @@ function App() {
   };
 
   return html`<div className="max-w-3xl mx-auto px-5 pt-10 pb-20">
-    <header className="flex flex-wrap items-end justify-between gap-4 mb-2">
-      <div><h1 className="text-5xl font-semibold m-0 flex items-end" style=${{letterSpacing:'-.02em'}}>Lese-<em>DNA</em><span className="logo"><i/><i/><i/></span></h1><p className="mut text-sm m-0 mt-1">Dein Leseprofil, deine Muster, deine nächsten Bücher.</p></div>
-      <div className="flex flex-wrap gap-2">
-        <button className="btn" onClick=${exp}><${Ic} n="dl" s=${14}/> JSON Export</button>
-        <button className="btn" onClick=${()=>fr.current.click()}><${Ic} n="ul" s=${14}/> JSON Import</button>
-        <input ref=${fr} type="file" accept="application/json,.json" hidden onChange=${imp}/>
-      </div>
+    <header className="mb-2">
+      <h1 className="text-5xl font-semibold m-0 flex items-end" style=${{letterSpacing:'-.02em'}}>Lese-<em>DNA</em><span className="logo"><i/><i/><i/></span></h1>
+      <p className="mut text-sm m-0 mt-1">Dein Leseprofil, deine Muster, deine nächsten Bücher.</p>
     </header>
     ${(hasSample||msg) && html`<div className="flex flex-wrap items-center gap-3 mt-4 text-sm mut">${hasSample && html`<span>Beispieldaten aktiv.</span>`}${hasSample && html`<${Del} label="Beispieldaten löschen" onDo=${()=>upd({books:d.books.filter(b=>!b.sample), top5:[], recs:null})}/>`}${msg && html`<span>${msg}</span>`}</div>`}
     <nav className="flex flex-wrap gap-y-2 mt-6 mb-7" style=${{borderBottom:'1px solid var(--line)'}}>${[['lib','Bibliothek'],['lab','Empfehlungs-Labor'],['dna','Lese-DNA'],['fr','Freunde']].map(([k,l]) => html`<button key=${k} className=${'tab '+(tab===k?'on':'')} onClick=${()=>setTab(k)}>${l}</button>`)}</nav>
-    ${tab==='lib' ? html`<${Library} d=${d} upd=${upd}/>` : tab==='lab' ? html`<${Lab} d=${d} upd=${upd}/>` : tab==='dna' ? html`<${Dna} d=${d}/>` : html`<${Friends} d=${d} upd=${upd} user=${user}/>`}
+    ${tab==='lib' ? html`<${Library} d=${d} upd=${upd}/>` : tab==='lab' ? html`<${Lab} d=${d} upd=${upd}/>` : tab==='dna' ? html`<${Dna} d=${d}/>` : html`<${Friends} d=${d} upd=${upd} user=${user} cloudLoaded=${cloudLoaded} restoreFromCloud=${data=>restoreFromCloud(data, user && user.uid)}/>`}
     <div className="mt-14 pt-5 flex flex-wrap items-center gap-3 text-sm mut" style=${{borderTop:'2px dashed var(--line)'}}><${Del} label="Alle Daten löschen" onDo=${wipe}/><span>Entfernt Bücher, Tags, Empfehlungen und ein geteiltes Profil.</span></div>
   </div>`;
 }
