@@ -27,6 +27,7 @@ h1 em{font-style:italic;color:var(--acc)}
 .btn:active{transform:translate(2px,2px) scale(.96);box-shadow:0 0 0 var(--sh)}
 .btn:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:2px 2px 0 var(--sh)}
 .btn.p{background:var(--acc);color:var(--accfg);border-color:var(--ink)}
+.btn.g{background:var(--good);color:var(--accfg);border-color:var(--ink)}
 .inp{width:100%;padding:8px 10px;border:2px solid var(--ink);border-radius:10px;background:var(--card);color:var(--fg);font-size:14px;font-family:inherit}
 .inp:focus{outline:none;border-color:var(--ink);box-shadow:3px 3px 0 var(--acc)}
 .chip{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border:1.5px solid var(--ink);border-radius:99px;font-size:12px;cursor:pointer;background:transparent;color:var(--fg);transition:transform .15s cubic-bezier(.34,1.56,.64,1)}
@@ -73,11 +74,8 @@ label.l{display:block;font-size:12px;color:var(--mut);margin:12px 0 4px}
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
-import { getFirestore, collection, doc, setDoc, addDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+import { getFirestore, collection, doc, getDoc, setDoc, addDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
-// =========================================================================
-// HIER DEINE FIREBASE-KONFIGURATION EINTRAGEN (aus Firebase Console)
-// =========================================================================
 const FIREBASE_CONFIG = {
   apiKey: "AIzaSyD7DS9KJBHv7ebV3tbBrzMWkdGHJDI6NSU",
   authDomain: "lesedna-cac96.firebaseapp.com",
@@ -165,11 +163,14 @@ const P = {
   pen:'M17 3a2.8 2.8 0 0 1 4 4L7.5 20.5 2 22l1.5-5.5z',
   search:'M21 21l-4.3-4.3M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z',
   user:'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
+  users:'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75',
   out:'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',
   heart:'M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z',
   chat:'M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z',
   img:'M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zM8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM21 15l-5-5L5 21',
-  cam:'M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z'
+  cam:'M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
+  check:'M20 6L9 17l-5-5',
+  copy:'M8 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-2M10 2h8a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z'
 };
 
 const Ic = ({n, s=16, fill}) => html`<svg width=${s} height=${s} viewBox="0 0 24 24" fill=${fill?'currentColor':'none'} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d=${P[n]}/></svg>`;
@@ -179,7 +180,6 @@ const catCol = c => { const i = CATS.indexOf(c||'Sachbuch'); return SPINE[i>=0 ?
 const avg = a => a.length ? a.reduce((x,y)=>x+y,0)/a.length : 0;
 const countTags = (bs, k) => { const m={}; bs.forEach(b=>(b[k]||[]).forEach(t=>m[t]=(m[t]||0)+1)); return Object.entries(m).sort((a,b)=>b[1]-a[1]); };
 
-// Buchcover-Komponente mit automatischem Fallback auf Hardcover-Design
 function BookCover({src, title, author, cat, w=62, h=92}) {
   const [broken, setBroken] = useState(false);
   useEffect(() => { setBroken(false); }, [src]);
@@ -195,7 +195,6 @@ function BookCover({src, title, author, cat, w=62, h=92}) {
   </div>`;
 }
 
-// Profilbild-Komponente (unterstützt Bild-URL/DataURL, Emoji oder Initialen)
 function Avatar({src, name, size=40}) {
   const [broken, setBroken] = useState(false);
   useEffect(() => { setBroken(false); }, [src]);
@@ -207,7 +206,6 @@ function Avatar({src, name, size=40}) {
   return html`<span className="avatar font-bold" style=${{width:size, height:size, fontSize: size * 0.46}}>${label}</span>`;
 }
 
-// Bild-Upload auf 160x160 JPEG komprimieren für schnellen Sync ohne extra Storage-Server
 function compressAvatar(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -232,28 +230,81 @@ function compressAvatar(file) {
   });
 }
 
-// Kostenlose Cover-Suche über Open Library & Google Books
+// =========================================================================
+// PRÄZISE BUCHCOVER-SUCHE MIT AUTOREN- & TITEL-ABGLEICH (KEINE FALSCHEN TREFFER)
+// =========================================================================
+const normText = str => (str || '')
+  .toLowerCase()
+  .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  .replace(/[^a-z0-9\s]/g, ' ')
+  .replace(/\s+/g, ' ')
+  .trim();
+
+const GUIDE_NOISE = [
+  'lektureschlussel', 'lekturehilfe', 'konigs erlauterungen', 'interpretationshilfe',
+  'interpretationen', 'zusammenfassung', 'study guide', 'summary', 'analysis',
+  'workbook', 'kommentar zu', 'einfuhrung in', 'textanalyse', 'abitraining'
+];
+
 async function searchBookCovers(title, author) {
   const qTitle = (title || '').trim();
   const qAuthor = (author || '').trim();
   if (!qTitle) return [];
-  const results = [];
-  const seen = new Set();
 
-  const pushUrl = (url, label) => {
+  const nQueryTitle = normText(qTitle);
+  const titleWords = nQueryTitle.split(' ').filter(w => w.length >= 3);
+  const nQueryAuthor = normText(qAuthor);
+  const authorParts = nQueryAuthor.split(' ').filter(w => w.length >= 2);
+  const authorLastName = authorParts.length ? authorParts[authorParts.length - 1] : '';
+
+  const candidates = [];
+  const seenUrls = new Set();
+
+  const scoreAndAdd = (url, candTitle, candAuthors) => {
     if (!url) return;
-    const clean = url.replace(/^http:\/\//i, 'https://');
-    if (seen.has(clean)) return;
-    seen.add(clean);
-    results.push({url: clean, label});
+    const cleanUrl = url.replace(/^http:\/\//i, 'https://').replace('&edge=curl', '');
+    if (seenUrls.has(cleanUrl)) return;
+
+    const nTitle = normText(candTitle);
+    const nAuthors = normText((candAuthors || []).join(' '));
+
+    // Lektürehilfen / Sekundärliteratur aussortieren, wenn nicht explizit gesucht
+    for (const noise of GUIDE_NOISE) {
+      if (nTitle.includes(noise) && !nQueryTitle.includes(noise)) return;
+    }
+
+    // Strenge Autorenprüfung: Nachname muss vorkommen, falls Autor eingegeben wurde
+    if (authorLastName) {
+      if (!nAuthors || !nAuthors.includes(authorLastName)) return;
+    }
+
+    // Titel-Abgleich
+    let score = 0;
+    if (nTitle === nQueryTitle) score += 60;
+    else if (nTitle.startsWith(nQueryTitle + ' ') || nTitle.startsWith(nQueryTitle)) score += 45;
+    else if (nTitle.includes(nQueryTitle)) score += 30;
+    else if (titleWords.length > 0 && titleWords.every(w => nTitle.includes(w))) score += 20;
+    else return; // Titel passt nicht
+
+    if (authorLastName && nAuthors.includes(authorLastName)) score += 25;
+    if (authorParts.length > 1 && authorParts.every(p => nAuthors.includes(p))) score += 10;
+
+    seenUrls.add(cleanUrl);
+    candidates.push({
+      url: cleanUrl,
+      label: `${candTitle}${candAuthors && candAuthors.length ? ' – ' + candAuthors.join(', ') : ''}`,
+      score
+    });
   };
 
-  const gbQuery = encodeURIComponent(`${qTitle} ${qAuthor}`.trim());
-  const olParams = new URLSearchParams({title: qTitle, limit: '6'});
+  const gbStrict = qAuthor
+    ? `intitle:"${qTitle}"+inauthor:"${qAuthor}"`
+    : `intitle:"${qTitle}"`;
+  const olParams = new URLSearchParams({title: qTitle, limit: '10'});
   if (qAuthor) olParams.set('author', qAuthor);
 
   const [gbRes, olRes] = await Promise.allSettled([
-    fetch(`https://www.googleapis.com/books/v1/volumes?q=${gbQuery}&maxResults=6`).then(r => r.json()),
+    fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(gbStrict)}&maxResults=8`).then(r => r.json()),
     fetch(`https://openlibrary.org/search.json?${olParams.toString()}`).then(r => r.json())
   ]);
 
@@ -261,24 +312,39 @@ async function searchBookCovers(title, author) {
     for (const item of gbRes.value.items) {
       const info = item.volumeInfo || {};
       const thumb = info.imageLinks && (info.imageLinks.thumbnail || info.imageLinks.smallThumbnail);
-      if (thumb) pushUrl(thumb.replace('&edge=curl', ''), info.title || qTitle);
+      if (thumb) scoreAndAdd(thumb, info.title || '', info.authors || []);
     }
   }
 
   if (olRes.status === 'fulfilled' && Array.isArray(olRes.value.docs)) {
     for (const doc of olRes.value.docs) {
+      const authors = doc.author_name || [];
       if (doc.cover_i) {
-        pushUrl(`https://covers.openlibrary.org/b/id/${doc.cover_i}-M.jpg`, doc.title || qTitle);
+        scoreAndAdd(`https://covers.openlibrary.org/b/id/${doc.cover_i}-M.jpg`, doc.title || '', authors);
       } else if (Array.isArray(doc.isbn) && doc.isbn[0]) {
-        pushUrl(`https://covers.openlibrary.org/b/isbn/${doc.isbn[0]}-M.jpg`, doc.title || qTitle);
+        scoreAndAdd(`https://covers.openlibrary.org/b/isbn/${doc.isbn[0]}-M.jpg`, doc.title || '', authors);
       }
     }
   }
 
-  return results.slice(0, 6);
+  // Fallback ohne Anführungszeichen, falls strenge Phrasensuche zu wenig ergab
+  if (candidates.length < 2 && qAuthor) {
+    try {
+      const gbLoose = `intitle:${qTitle}+inauthor:${authorLastName}`;
+      const r2 = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(gbLoose)}&maxResults=8`).then(r => r.json());
+      if (Array.isArray(r2.items)) {
+        for (const item of r2.items) {
+          const info = item.volumeInfo || {};
+          const thumb = info.imageLinks && (info.imageLinks.thumbnail || info.imageLinks.smallThumbnail);
+          if (thumb) scoreAndAdd(thumb, info.title || '', info.authors || []);
+        }
+      }
+    } catch (e) {}
+  }
+
+  return candidates.sort((a, b) => b.score - a.score).slice(0, 6);
 }
 
-// Komma-Sterne (0,5-Schritte: Klick auf linke Sternhälfte = x,5 | rechte Sternhälfte = x,0)
 function Stars({v=0, on, s=17, showNum=false}) {
   const baseId = useRef('st-' + uid()).current;
   const pick = val => { if (!on) return; on(v === val ? 0 : val); };
@@ -323,6 +389,7 @@ function Del({onDo, label, small}) {
 
 function Form({init, d, addTag, onSave, onCancel}) {
   const [f, setF] = useState({kw: [], cover: '', comment: '', ...init});
+  const [manualCover, setManualCover] = useState(Boolean(init.cover));
   const [ns, setNs] = useState('');
   const [nw, setNw] = useState('');
   const [nkw, setNkw] = useState('');
@@ -332,21 +399,24 @@ function Form({init, d, addTag, onSave, onCancel}) {
   const tog = (k, t) => set(k, (f[k]||[]).includes(t) ? f[k].filter(y=>y!==t) : [...(f[k]||[]), t]);
   const add = (k, v, clr) => { const t = v.trim(); if (!t) return; addTag(k, t); if (!(f[k]||[]).includes(t)) set(k, [...(f[k]||[]), t]); clr(''); };
 
-  const fetchCovers = async () => {
+  const fetchCovers = async (forceReplace = false) => {
     if (!f.title.trim()) return;
     setLoadingCov(true);
     try {
       const list = await searchBookCovers(f.title, f.author);
       setCovers(list);
-      if (!f.cover && list.length) set('cover', list[0].url);
+      if (list.length && (forceReplace || !manualCover)) {
+        set('cover', list[0].url);
+      } else if (!list.length && !manualCover) {
+        set('cover', '');
+      }
     } catch (e) {}
     setLoadingCov(false);
   };
 
-  // Automatische Cover-Suche beim Tippen von Titel/Autor
   useEffect(() => {
-    if (f.title.trim().length < 3) return;
-    const t = setTimeout(() => { fetchCovers(); }, 750);
+    if (f.title.trim().length < 2) return;
+    const t = setTimeout(() => { fetchCovers(false); }, 700);
     return () => clearTimeout(t);
   }, [f.title, f.author]);
 
@@ -381,15 +451,15 @@ function Form({init, d, addTag, onSave, onCancel}) {
       </div>
     </div>
 
-    <label className="l">Buchcover (wird automatisch gesucht oder eigene URL einfügen)</label>
+    <label className="l">Buchcover (wird passend zu Titel & Autor gesucht oder eigene URL einfügen)</label>
     <div className="flex flex-wrap items-center gap-2">
-      <input className="inp flex-1" style=${{minWidth:200}} placeholder="https://… Cover-Bild-URL" value=${f.cover||''} onInput=${e=>set('cover',e.target.value)}/>
-      <button type="button" className="btn" disabled=${loadingCov||!f.title.trim()} onClick=${fetchCovers}><${Ic} n="img" s=${14}/> ${loadingCov ? 'Suche …' : 'Cover suchen'}</button>
-      ${f.cover && html`<button type="button" className="btn" onClick=${()=>set('cover','')}>Entfernen</button>`}
+      <input className="inp flex-1" style=${{minWidth:200}} placeholder="https://… Cover-Bild-URL" value=${f.cover||''} onInput=${e=>{setManualCover(Boolean(e.target.value.trim()));set('cover',e.target.value);}}/>
+      <button type="button" className="btn" disabled=${loadingCov||!f.title.trim()} onClick=${()=>{setManualCover(false);fetchCovers(true);}}><${Ic} n="img" s=${14}/> ${loadingCov ? 'Suche …' : 'Cover suchen'}</button>
+      ${f.cover && html`<button type="button" className="btn" onClick=${()=>{setManualCover(true);set('cover','');}}>Entfernen</button>`}
     </div>
     ${covers.length > 0 && html`<div className="flex flex-wrap gap-2 mt-2.5">
-      ${covers.map((c, idx) => html`<button type="button" key=${idx} onClick=${()=>set('cover', c.url)} className=${'cover-pick '+(f.cover===c.url?'sel':'')} title=${c.label}>
-        <img src=${c.url} alt=${c.label} style=${{width:46, height:68, objectFit:'cover', display:'block'}}/>
+      ${covers.map((c, idx) => html`<button type="button" key=${idx} onClick=${()=>{setManualCover(true);set('cover', c.url);}} className=${'cover-pick '+(f.cover===c.url?'sel':'')} title=${c.label}>
+        <img src=${c.url} alt=${c.label} style=${{width:48, height:72, objectFit:'cover', display:'block'}}/>
       </button>`)}
     </div>`}
 
@@ -515,9 +585,6 @@ function Library({d, upd}) {
   </div>`;
 }
 
-// =========================================================================
-// EMPFEHLUNGS-LABOR MIT WEBLLM (100% OPEN SOURCE & LOKAL IM BROWSER)
-// =========================================================================
 const MODES = {
   deepen: {n: 4, t: 'Muster-Match', sub: 'Vertiefen: 4 Bücher, die deine Positiv-Muster treffen und typische Kritikpunkte vermeiden.'},
   challenge: {n: 3, t: 'Anti-Echo-Kammer', sub: 'Herausfordern: 3 starke Gegenpositionen zu den Grundannahmen deiner Favoriten.'}
@@ -551,7 +618,6 @@ function Lab({d, upd}) {
       }
       setProg({pct: 100, text: 'Analysiere deine Lese-DNA und generiere Vorschläge …'});
       const M = MODES[mode];
-      // Hinweis: b.comment wird bewusst NICHT an das LLM gesendet (bleibt unabhängig vom Algorithmus)
       const data = JSON.stringify(read.map(b => ({
         titel: b.title, autor: b.author, kategorie: b.cat, sterne: b.rating, schlagwoerter: b.kw||[], staerken: b.s, schwaechen: b.w, fazit: b.fazit
       })));
@@ -577,7 +643,6 @@ function Lab({d, upd}) {
       const items = (Array.isArray(parsed) ? parsed : parsed.empfehlungen || []).slice(0, M.n);
       if (!items.length) throw new Error('Das Modell hat keine strukturierten Vorschläge zurückgegeben. Bitte erneut versuchen.');
 
-      // Optional Cover für die Empfehlungen nachladen
       const enriched = await Promise.all(items.map(async it => {
         try {
           const covs = await searchBookCovers(it.titel, it.autor);
@@ -688,16 +753,18 @@ function Dna({d}) {
 }
 
 // =========================================================================
-// LETTERBOXD-STYLE FREUNDE-FEED, TOP 5 FAVORITEN, PROFILBILD, LIKES & KOMMENTARE
+// LETTERBOXD-STYLE FREUNDE-FEED, FREUNDES-SUCHE, TOP 5, LIKES & KOMMENTARE
 // =========================================================================
 function Friends({d, upd, user}) {
   const [ps, setPs] = useState([]);
   const [comments, setComments] = useState([]);
   const [drafts, setDrafts] = useState({});
+  const [friendQ, setFriendQ] = useState('');
+  const [copied, setCopied] = useState(false);
   const [nm, setNm] = useState('');
   const [autoSync, setAutoSync] = useState(true);
-  const [view, setView] = useState('feed'); // 'feed' | 'shelf'
-  const [filter, setFilter] = useState('all'); // 'all' | 'friends' | 'reviews'
+  const [view, setView] = useState('feed');
+  const [filter, setFilter] = useState('all');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const avFile = useRef();
@@ -724,6 +791,7 @@ function Friends({d, upd, user}) {
   const currentAvatar = d.avatar || (mine && mine.avatar) || (user && user.photoURL) || '📚';
   const top5Ids = d.top5 || [];
   const myTop5Books = top5Ids.map(id => d.books.find(b => b.id === id)).filter(Boolean);
+  const followingIds = (mine && Array.isArray(mine.following)) ? mine.following : [];
 
   const buildPayload = (overrides = {}) => {
     const resolvedTop5 = (overrides.top5Ids || top5Ids)
@@ -732,11 +800,15 @@ function Friends({d, upd, user}) {
       .slice(0, 5)
       .map(b => ({id: b.id, t: b.title, a: b.author, c: b.cat, r: b.rating || 0, cov: b.cover || ''}));
 
+    const finalName = ((overrides.name !== undefined ? overrides.name : nm).trim() || (user && user.displayName) || 'Anonyme Leseratte').slice(0, 30);
+
     return {
-      name: ((overrides.name !== undefined ? overrides.name : nm).trim() || (user && user.displayName) || 'Anonyme Leseratte').slice(0, 30),
+      name: finalName,
+      emailLower: (user && user.email ? user.email.toLowerCase() : ''),
       avatar: overrides.avatar !== undefined ? overrides.avatar : currentAvatar,
       at: Date.now(),
       liked: overrides.liked !== undefined ? overrides.liked : (mine ? (mine.liked || []) : []),
+      following: overrides.following !== undefined ? overrides.following : followingIds,
       top5: resolvedTop5,
       books: d.books.slice(0, 300).map(b => ({
         id: b.id, t: b.title, a: b.author, c: b.cat, st: b.status, r: b.rating || 0,
@@ -746,7 +818,6 @@ function Friends({d, upd, user}) {
     };
   };
 
-  // Auto-Sync bei Änderungen an Büchern, Top 5 oder Profilbild
   useEffect(() => {
     if (!db || !user || !mine || !autoSync) return;
     const t = setTimeout(() => {
@@ -758,14 +829,14 @@ function Friends({d, upd, user}) {
   if (!isFirebaseConfigured) {
     return html`<div className="card p-5">
       <h3 className="serif text-xl font-medium mt-0 mb-2">Firebase noch nicht eingerichtet</h3>
-      <p className="mut text-sm mb-0">Trage oben in der <code>index.html</code> unter <code>FIREBASE_CONFIG</code> deine Projektdaten aus der Firebase Console ein, um Google-Login und den Letterboxd-Freunde-Feed zu aktivieren.</p>
+      <p className="mut text-sm mb-0">Trage oben in der <code>index.html</code> unter <code>FIREBASE_CONFIG</code> deine Projektdaten aus der Firebase Console ein.</p>
     </div>`;
   }
 
   if (!user) {
     return html`<div className="card p-6 text-center">
       <h3 className="serif text-2xl font-medium mt-0 mb-2">Mit Google anmelden</h3>
-      <p className="mut text-sm max-w-md mx-auto mb-5">Melde dich mit deinem Google-Konto an, um dein Profilbild und deine Top 5 Favoriten einzurichten, Bewertungen zu liken und Kommentare unter Beiträgen von Freunden zu schreiben.</p>
+      <p className="mut text-sm max-w-md mx-auto mb-5">Melde dich mit deinem Google-Konto an, um Freunde zu suchen, dein Profilbild und deine Top 5 Favoriten einzurichten und Bewertungen zu kommentieren.</p>
       <button className="btn p" onClick=${()=>signInWithPopup(auth, provider).catch(e=>setMsg(e.message))}><${Ic} n="user" s=${15}/> Mit Google anmelden</button>
       ${msg && html`<p className="bad text-sm mt-3 mb-0">${msg}</p>`}
     </div>`;
@@ -775,7 +846,7 @@ function Friends({d, upd, user}) {
     setBusy(true); setMsg('');
     try {
       await setDoc(doc(db, 'profiles', user.uid), buildPayload());
-      setMsg('Profil & Feed aktualisiert.');
+      setMsg('Profil & Bücher im Feed veröffentlicht.');
     } catch (e) { setMsg('Speichern fehlgeschlagen: ' + e.message); }
     setBusy(false);
   }
@@ -785,12 +856,34 @@ function Friends({d, upd, user}) {
     catch (e) { setMsg(e.message); }
   };
 
+  async function toggleFriend(targetUid) {
+    const next = followingIds.includes(targetUid)
+      ? followingIds.filter(id => id !== targetUid)
+      : [...followingIds, targetUid];
+    try {
+      await setDoc(doc(db, 'profiles', user.uid), buildPayload({following: next}));
+      const target = ps.find(p => p.id === targetUid);
+      setMsg(next.includes(targetUid)
+        ? `${target ? target.name : 'Nutzer'} als Freund hinzugefügt.`
+        : `${target ? target.name : 'Nutzer'} aus deiner Freundesliste entfernt.`);
+    } catch (e) {
+      setMsg('Freund konnte nicht gespeichert werden: ' + e.message);
+    }
+  }
+
+  function copyInvite() {
+    const url = window.location.origin + window.location.pathname;
+    if (navigator.clipboard) navigator.clipboard.writeText(url).catch(() => {});
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2500);
+  }
+
   async function onAvatarFile(e) {
     const file = e.target.files[0]; if (!file) return;
     try {
       const dataUrl = await compressAvatar(file);
       upd({avatar: dataUrl});
-      if (mine) await setDoc(doc(db, 'profiles', user.uid), buildPayload({avatar: dataUrl}));
+      await setDoc(doc(db, 'profiles', user.uid), buildPayload({avatar: dataUrl}));
       setMsg('Profilbild aktualisiert.');
     } catch (err) { setMsg('Bild konnte nicht verarbeitet werden.'); }
     e.target.value = '';
@@ -798,9 +891,7 @@ function Friends({d, upd, user}) {
 
   const setAvatarChoice = async val => {
     upd({avatar: val});
-    if (mine) {
-      try { await setDoc(doc(db, 'profiles', user.uid), buildPayload({avatar: val})); } catch (e) {}
-    }
+    try { await setDoc(doc(db, 'profiles', user.uid), buildPayload({avatar: val})); } catch (e) {}
   };
 
   const setTop5Slot = async (slotIdx, bookId) => {
@@ -814,12 +905,9 @@ function Friends({d, upd, user}) {
     }
     const trimmed = next.slice(0, 5);
     upd({top5: trimmed});
-    if (mine) {
-      try { await setDoc(doc(db, 'profiles', user.uid), buildPayload({top5Ids: trimmed})); } catch (e) {}
-    }
+    try { await setDoc(doc(db, 'profiles', user.uid), buildPayload({top5Ids: trimmed})); } catch (e) {}
   };
 
-  // Anonyme Likes (keine Namen sichtbar, nur Gesamtanzahl + eigener Status)
   async function toggleLike(entryKey) {
     const cur = mine ? (mine.liked || []) : [];
     const next = cur.includes(entryKey) ? cur.filter(x => x !== entryKey) : [...cur, entryKey];
@@ -828,7 +916,6 @@ function Friends({d, upd, user}) {
     } catch (e) { setMsg('Like fehlgeschlagen: ' + e.message); }
   }
 
-  // Kommentare unter Bewertungen anderer Personen (und eigener)
   async function submitComment(item) {
     const text = (drafts[item.key] || '').trim();
     if (!text) return;
@@ -844,7 +931,7 @@ function Friends({d, upd, user}) {
         at: Date.now()
       });
     } catch (e) {
-      setMsg('Kommentar konnte nicht gesendet werden (Firestore-Regel für comments prüfen): ' + e.message);
+      setMsg('Kommentar konnte nicht gesendet werden: ' + e.message);
     }
   }
 
@@ -866,18 +953,25 @@ function Friends({d, upd, user}) {
     setMsg(`„${b.title}“ auf deine Merkliste gesetzt.`);
   };
 
-  // Likes anonym zählen
   const likeCounts = {};
   ps.forEach(p => (p.liked || []).forEach(k => likeCounts[k] = (likeCounts[k] || 0) + 1));
   const myLikes = new Set((mine && mine.liked) || []);
 
-  // Kommentare nach Beitrag gruppieren
   const commentsByEntry = {};
   comments.forEach(c => {
     if (!commentsByEntry[c.entryKey]) commentsByEntry[c.entryKey] = [];
     commentsByEntry[c.entryKey].push(c);
   });
   Object.values(commentsByEntry).forEach(arr => arr.sort((a, b) => (a.at || 0) - (b.at || 0)));
+
+  const others = ps.filter(p => p.id !== user.uid);
+  const myFriends = others.filter(p => followingIds.includes(p.id));
+  const fq = friendQ.trim().toLowerCase();
+  const searchResults = others.filter(p =>
+    !fq ||
+    (p.name || '').toLowerCase().includes(fq) ||
+    (p.emailLower || '').toLowerCase().includes(fq)
+  );
 
   const feedItems = ps.flatMap(p => {
     const bs = conv(p);
@@ -888,19 +982,72 @@ function Friends({d, upd, user}) {
       userName: p.name,
       userAvatar: p.avatar || pe.emoji,
       isMe: p.id === user.uid,
+      isFriend: followingIds.includes(p.id),
       persona: pe,
       book: b
     }));
   }).filter(item => {
-    if (filter === 'friends' && item.isMe) return false;
+    if (filter === 'friends' && !item.isFriend && !item.isMe) return false;
     if (filter === 'reviews' && !item.book.fazit.trim() && !item.book.comment.trim()) return false;
     return true;
   }).sort((a, b) => (b.book.at || 0) - (a.book.at || 0));
 
-  const others = ps.filter(p => p.id !== user.uid);
   const actionLabel = st => st === 'Gelesen' ? 'hat bewertet' : st === 'Lese ich' ? 'liest gerade' : 'will lesen';
 
   return html`<div>
+    <!-- FREUNDE SUCHEN & HINZUFÜGEN -->
+    <div className="card p-5 mb-6">
+      <div className="flex flex-wrap justify-between items-center gap-2 mb-3">
+        <div className="flex items-center gap-2">
+          <${Ic} n="users" s=${18}/>
+          <h3 className="text-lg font-semibold m-0">Freunde suchen & hinzufügen</h3>
+        </div>
+        <button type="button" className="btn" style=${{padding:'5px 10px',fontSize:12}} onClick=${copyInvite}>
+          <${Ic} n=${copied?'check':'copy'} s=${13}/> ${copied ? 'Einladungslink kopiert!' : 'Einladungslink kopieren'}
+        </button>
+      </div>
+
+      <div className="relative mb-3">
+        <span className="mut absolute" style=${{left:10,top:9}}><${Ic} n="search" s=${15}/></span>
+        <input className="inp" style=${{paddingLeft:32}} placeholder="Freunde suchen nach Name oder E-Mail …" value=${friendQ} onInput=${e=>setFriendQ(e.target.value)}/>
+      </div>
+
+      ${!others.length ? html`
+        <p className="mut text-sm m-0">Außer dir hat sich noch niemand angemeldet. Klicke oben auf <b>„Einladungslink kopieren“</b> und schicke den Link an Freunde — sobald sie sich einmal mit Google anmelden, erscheinen sie hier sofort in der Suche.</p>
+      ` : html`
+        <div className="grid gap-2 max-h-64 overflow-y-auto pr-1">
+          ${searchResults.map(p => {
+            const bs = conv(p), pe = persona(bs), isFriend = followingIds.includes(p.id);
+            return html`<div key=${p.id} className="flex items-center justify-between gap-3 p-2.5 rounded-xl" style=${{background:'var(--bg)',border:'1.5px solid var(--line)'}}>
+              <div className="flex items-center gap-2.5 min-w-0">
+                <${Avatar} src=${p.avatar || pe.emoji} name=${p.name} size=${38}/>
+                <div className="min-w-0">
+                  <div className="font-semibold text-sm truncate">${p.name}</div>
+                  <div className="mut text-xs truncate">${pe.emoji} ${pe.name} · ${bs.length} Bücher</div>
+                </div>
+              </div>
+              <button type="button" className=${'btn '+(isFriend?'g':'p')} style=${{padding:'5px 11px',fontSize:12,flexShrink:0}} onClick=${()=>toggleFriend(p.id)}>
+                <${Ic} n=${isFriend?'check':'plus'} s=${13}/> ${isFriend ? 'Befreundet' : 'Hinzufügen'}
+              </button>
+            </div>`;
+          })}
+          ${!searchResults.length && html`<p className="mut text-sm m-0">Kein Nutzer für „${friendQ}“ gefunden.</p>`}
+        </div>
+      `}
+
+      ${myFriends.length > 0 && html`<div className="mt-3 pt-3" style=${{borderTop:'1px dashed var(--line)'}}>
+        <div className="text-xs font-semibold uppercase tracking-wider mut mb-2">Deine Freunde (${myFriends.length})</div>
+        <div className="flex flex-wrap gap-2">
+          ${myFriends.map(f => html`<span key=${f.id} className="kw-pill inline-flex items-center gap-1.5">
+            <${Avatar} src=${f.avatar} name=${f.name} size=${18}/>
+            <span>${f.name}</span>
+            <button type="button" className="mut hover:text-red-500 bg-transparent border-0 cursor-pointer p-0 ml-1" title="Entfernen" onClick=${()=>toggleFriend(f.id)}>×</button>
+          </span>`)}
+        </div>
+      </div>`}
+    </div>
+
+    <!-- EIGENES PROFIL & TOP 5 -->
     <div className="card p-5 mb-6">
       <div className="flex flex-wrap justify-between items-start gap-3 mb-4">
         <div className="flex items-center gap-3.5">
@@ -925,8 +1072,8 @@ function Friends({d, upd, user}) {
 
       <div className="flex flex-wrap items-center gap-2 mb-4">
         <input className="inp" style=${{maxWidth:220}} placeholder="Anzeigename" value=${nm} onInput=${e=>setNm(e.target.value)}/>
-        <button className="btn p" disabled=${busy} onClick=${share}>${mine ? 'Profil synchronisieren' : 'Profil im Feed teilen'}</button>
-        ${mine && html`<${Del} label="Entfernen" onDo=${rm}/>`}
+        <button className="btn p" disabled=${busy} onClick=${share}>${mine ? 'Bücher synchronisieren' : 'Bücher im Feed teilen'}</button>
+        ${mine && html`<${Del} label="Profil löschen" onDo=${rm}/>`}
       </div>
 
       <div className="pt-3" style=${{borderTop:'1px dashed var(--line)'}}>
@@ -962,18 +1109,19 @@ function Friends({d, upd, user}) {
       ${msg && html`<p className="text-sm good mb-0 mt-2">${msg}</p>`}
     </div>
 
+    <!-- LETTERBOXD-FEED & REGALE -->
     <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
       <div className="flex gap-2">
         <button className=${'btn '+(view==='feed'?'p':'')} onClick=${()=>setView('feed')}>Letterboxd-Feed (${feedItems.length})</button>
-        <button className=${'btn '+(view==='shelf'?'p':'')} onClick=${()=>setView('shelf')}>Freunde-Profile (${others.length})</button>
+        <button className=${'btn '+(view==='shelf'?'p':'')} onClick=${()=>setView('shelf')}>Freunde-Profile (${myFriends.length || others.length})</button>
       </div>
       ${view === 'feed' && html`<div className="flex flex-wrap gap-1.5">
-        ${[['all','Alle Logs'],['friends','Nur Freunde'],['reviews','Mit Text']].map(([k,l]) => html`<button key=${k} className=${'chip k '+(filter===k?'on':'')} onClick=${()=>setFilter(k)}>${l}</button>`)}
+        ${[['all','Alle Logs'],['friends','Freunde & Ich'],['reviews','Mit Text']].map(([k,l]) => html`<button key=${k} className=${'chip k '+(filter===k?'on':'')} onClick=${()=>setFilter(k)}>${l}</button>`)}
       </div>`}
     </div>
 
     ${view === 'feed' ? html`
-      ${!feedItems.length && html`<p className="mut text-center py-10">Noch keine Einträge im Feed. Teile dein Profil oder lade Freunde über deinen GitHub-Link ein!</p>`}
+      ${!feedItems.length && html`<p className="mut text-center py-10">Noch keine Einträge im Feed. Klicke oben auf <b>„Bücher im Feed teilen“</b> oder füge Freunde hinzu!</p>`}
       <div className="grid gap-4">
         ${feedItems.map(item => {
           const b = item.book;
@@ -990,7 +1138,10 @@ function Friends({d, upd, user}) {
                   <span className="mut"> ${actionLabel(b.status)}</span>
                 </div>
               </div>
-              <span className="mut text-xs">${timeAgo(b.at)}</span>
+              <div className="flex items-center gap-2">
+                ${!item.isMe && !item.isFriend && html`<button type="button" className="chip" style=${{fontSize:11}} onClick=${()=>toggleFriend(item.userId)}>+ Freund</button>`}
+                <span className="mut text-xs">${timeAgo(b.at)}</span>
+              </div>
             </div>
 
             <div className="flex gap-3.5 items-start">
@@ -1054,18 +1205,24 @@ function Friends({d, upd, user}) {
         })}
       </div>
     ` : html`
-      ${!others.length && html`<p className="mut text-center py-8">Noch keine weiteren Freunde-Profile da. Schicke den Link deiner GitHub-Seite an Freunde!</p>`}
-      <div className="grid gap-4">${others.map(p => {
+      ${!others.length && html`<p className="mut text-center py-8">Noch keine anderen Nutzer angemeldet. Schicke den Einladungslink an Freunde!</p>`}
+      <div className="grid gap-4">${(myFriends.length ? myFriends : others).map(p => {
         const bs = conv(p), pe = persona(bs), rt = bs.filter(b=>b.rating>0), sh = bs.filter(b=>myTitles.has(b.title.toLowerCase())).length;
         const topKws = countTags(bs, 'kw').slice(0, 5);
         const friendTop5 = Array.isArray(p.top5) ? p.top5 : [];
+        const isFriend = followingIds.includes(p.id);
         return html`<div key=${p.id} className="card p-5">
-          <div className="flex items-center gap-3.5">
-            <${Avatar} src=${p.avatar || pe.emoji} name=${p.name} size=${52}/>
-            <div>
-              <div className="serif text-xl font-semibold">${p.name}</div>
-              <div className="text-sm" style=${{color:'var(--acc)'}}>${pe.emoji} ${pe.name}</div>
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3.5">
+              <${Avatar} src=${p.avatar || pe.emoji} name=${p.name} size=${52}/>
+              <div>
+                <div className="serif text-xl font-semibold">${p.name}</div>
+                <div className="text-sm" style=${{color:'var(--acc)'}}>${pe.emoji} ${pe.name}</div>
+              </div>
             </div>
+            <button type="button" className=${'btn '+(isFriend?'g':'p')} style=${{padding:'5px 11px',fontSize:12}} onClick=${()=>toggleFriend(p.id)}>
+              <${Ic} n=${isFriend?'check':'plus'} s=${13}/> ${isFriend ? 'Befreundet' : 'Hinzufügen'}
+            </button>
           </div>
           <p className="mut text-sm mt-3 mb-2">${pe.desc}</p>
           <p className="text-sm mt-0 mb-3">${bs.length} Bücher · Ø ${rt.length?fmtNum(avg(rt.map(b=>b.rating)),1):'–'} ★${sh?' · '+sh+' gemeinsam':''}</p>
@@ -1113,15 +1270,37 @@ function App() {
   const fr = useRef();
 
   useEffect(() => save(d), [d]);
+
+  // Beim Google-Login automatisch sicherstellen, dass ein auffindbares Profil existiert
   useEffect(() => {
     if (!auth) return;
-    return onAuthStateChanged(auth, u => setUser(u));
+    return onAuthStateChanged(auth, async u => {
+      setUser(u);
+      if (u && db) {
+        try {
+          const ref = doc(db, 'profiles', u.uid);
+          const snap = await getDoc(ref);
+          if (!snap.exists()) {
+            await setDoc(ref, {
+              name: (u.displayName || 'Leseratte').slice(0, 30),
+              emailLower: (u.email || '').toLowerCase(),
+              avatar: u.photoURL || '📚',
+              at: Date.now(),
+              liked: [],
+              following: [],
+              top5: [],
+              books: []
+            });
+          }
+        } catch (e) {}
+      }
+    });
   }, []);
 
   const upd = p => setD(x => ({...x, ...p}));
 
   function exp() {
-    const data = JSON.stringify({app:'lese-dna', version:3, exportedAt:new Date().toISOString(), ...d}, null, 2);
+    const data = JSON.stringify({app:'lese-dna', version:4, exportedAt:new Date().toISOString(), ...d}, null, 2);
     const filename = 'lese-dna-backup-' + new Date().toISOString().slice(0,10) + '.json';
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([data], {type:'application/json'}));
