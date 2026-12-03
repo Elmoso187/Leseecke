@@ -9,6 +9,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.umd.js"></script>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <style>
 :root{--bg:#f4ecd8;--card:#fffaf0;--fg:#22223b;--mut:#6d6a7c;--line:#d9ceb2;--acc:#d1431f;--accfg:#fffaf0;--good:#2f7d6d;--bad:#c2410c;--star:#f0a202;--kw:#3d5a80;--ink:#22223b;--sh:#22223b;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1a1a2e;--card:#242440;--fg:#f4ecd8;--mut:#a5a3b8;--line:#35355a;--acc:#ff7a52;--accfg:#1a1a2e;--good:#6fd1b9;--bad:#ff9a6e;--star:#ffc23d;--kw:#8ab4f8;--ink:#f4ecd8;--sh:#0b0b17;color-scheme:dark}}
@@ -41,9 +42,10 @@ h1 em{font-style:italic;color:var(--acc)}
 .tag:nth-child(odd){transform:rotate(-1.2deg)}.tag:nth-child(even){transform:rotate(1deg)}
 .kw-pill{font-size:11.5px;padding:2px 9px;border-radius:6px;background:var(--bg);border:1.5px solid var(--ink);color:var(--fg);font-weight:500}
 nav{border-bottom:2px dashed var(--line)!important;padding-bottom:10px}
-.tab{border:2px solid transparent;border-radius:99px;padding:6px 14px;margin-right:8px;font-size:14px;font-weight:500;color:var(--mut);background:none;cursor:pointer;transition:transform .2s cubic-bezier(.34,1.56,.64,1)}
+.tab{border:2px solid transparent;border-radius:99px;padding:6px 14px;margin-right:6px;font-size:14px;font-weight:500;color:var(--mut);background:none;cursor:pointer;transition:transform .2s cubic-bezier(.34,1.56,.64,1);display:inline-flex;align-items:center;gap:6px}
 .tab:hover{transform:rotate(-2deg)}
 .tab.on{background:var(--ink);color:var(--bg);box-shadow:3px 3px 0 var(--acc);transform:rotate(-1.5deg);animation:pop .4s}
+.badge-dot{background:var(--acc);color:var(--accfg);font-size:11px;font-weight:700;padding:0 6px;border-radius:99px;line-height:1.4}
 .st-wrap{position:relative;display:inline-flex;align-items:center;justify-content:center;transition:transform .25s cubic-bezier(.34,1.56,.64,1)}
 .st-wrap.edit:hover{transform:scale(1.2) rotate(-8deg)}
 .bar{height:12px;border-radius:99px;border:2px solid var(--ink);background:var(--card);overflow:hidden}
@@ -60,6 +62,10 @@ label.l{display:block;font-size:12px;color:var(--mut);margin:12px 0 4px}
 .cover-pick:hover{transform:translateY(-2px);border-color:var(--ink)}
 .cover-pick.sel{border-color:var(--acc);box-shadow:3px 3px 0 var(--acc)}
 .avatar{border:2px solid var(--ink);border-radius:999px;object-fit:cover;box-shadow:2px 2px 0 var(--sh);background:var(--bg);flex-shrink:0;display:inline-flex;align-items:center;justify-content:center}
+.modal-bg{position:fixed;inset:0;background:rgba(15,15,28,.68);backdrop-filter:blur(3px);z-index:80;display:flex;align-items:center;justify-content:center;padding:16px}
+.modal-card{background:var(--card);border:2px solid var(--ink);border-radius:16px;box-shadow:6px 6px 0 var(--sh);width:100%;max-width:460px;max-height:90vh;overflow-y:auto;padding:20px;animation:rise .25s ease-out both}
+#isbn-reader video{border-radius:10px;object-fit:cover;width:100%!important}
+.graph-wrap{background:var(--bg);border:2px solid var(--ink);border-radius:12px;overflow:hidden;position:relative;touch-action:none}
 .pf{position:fixed;width:8px;height:8px;border-radius:2px;pointer-events:none;z-index:99;animation:fly .6s ease-out forwards}
 @keyframes fly{to{transform:translate(var(--x),var(--y)) rotate(200deg) scale(.2);opacity:0}}
 @keyframes rise{from{opacity:0;transform:translateY(14px) rotate(.6deg)}}
@@ -74,7 +80,7 @@ label.l{display:block;font-size:12px;color:var(--mut);margin:12px 0 4px}
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
-import { getFirestore, collection, doc, getDoc, setDoc, addDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+import { getFirestore, collection, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
 const FIREBASE_CONFIG = {
   apiKey: "AIzaSyD7DS9KJBHv7ebV3tbBrzMWkdGHJDI6NSU",
@@ -95,7 +101,7 @@ if (isFirebaseConfigured) {
   provider = new GoogleAuthProvider();
 }
 
-const { useState, useEffect, useRef } = React;
+const { useState, useEffect, useRef, useMemo } = React;
 const html = htm.bind(React.createElement);
 
 const ST = ['Präzise Argumentation','Hohe Informationsdichte','Starker Perspektivwechsel','Empirisch fundiert','Brillanter Stil','Zeitlos'];
@@ -169,7 +175,10 @@ const P = {
   cam:'M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
   check:'M20 6L9 17l-5-5',
   copy:'M8 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-2M10 2h8a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z',
-  cloud:'M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z'
+  cloud:'M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z',
+  scan:'M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10',
+  send:'M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z',
+  net:'M12 5a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM5 19a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 19a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM10.5 4.5l-4 9M13.5 4.5l4 9M8 16h8'
 };
 
 const Ic = ({n, s=16, fill}) => html`<svg width=${s} height=${s} viewBox="0 0 24 24" fill=${fill?'currentColor':'none'} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d=${P[n]}/></svg>`;
@@ -241,6 +250,70 @@ const GUIDE_NOISE = [
   'interpretationen', 'zusammenfassung', 'study guide', 'summary', 'analysis',
   'workbook', 'kommentar zu', 'einfuhrung in', 'textanalyse', 'abitraining'
 ];
+
+function mapGermanCategory(rawList) {
+  const joined = (rawList || []).join(' ').toLowerCase();
+  if (/philosoph|ethics|ethik|stoic|metaphysik|logik/.test(joined)) return 'Philosophie';
+  if (/econom|ökonom|wirtschaft|finance|finanz|business|kapital/.test(joined)) return 'Ökonomie';
+  if (/science|wissenschaft|psycholog|biolog|physic|neuro|cognit|math/.test(joined)) return 'Wissenschaft';
+  if (/fiction|roman|belletristik|novel|poetry|lyrik|drama/.test(joined)) return 'Belletristik';
+  return 'Sachbuch';
+}
+
+function extractCleanKeywords(rawList) {
+  const bad = /^(general|nonfiction|books|juvenile|reference|biography|history|study aids)$/i;
+  const out = [];
+  for (const item of (rawList || [])) {
+    const parts = String(item).split(/[/,&–-]/).map(s => s.trim()).filter(Boolean);
+    for (const p of parts) {
+      if (p.length < 3 || p.length > 26 || bad.test(p)) continue;
+      if (!out.some(x => x.toLowerCase() === p.toLowerCase())) out.push(p);
+      if (out.length >= 5) return out;
+    }
+  }
+  return out;
+}
+
+async function lookupBookByIsbn(rawIsbn) {
+  const isbn = String(rawIsbn || '').replace(/[^0-9Xx]/g, '').toUpperCase();
+  if (isbn.length < 10) throw new Error('Ungültige ISBN.');
+
+  const [gbRes, olRes] = await Promise.allSettled([
+    fetch(`https://www.googleapis.com/books/v1/volumes?q=isbn:${encodeURIComponent(isbn)}`).then(r => r.json()),
+    fetch(`https://openlibrary.org/api/books?bibkeys=ISBN:${encodeURIComponent(isbn)}&format=json&jscmd=data`).then(r => r.json())
+  ]);
+
+  let title = '', author = '', rawCats = [], cover = '';
+
+  if (gbRes.status === 'fulfilled' && Array.isArray(gbRes.value.items) && gbRes.value.items[0]) {
+    const info = gbRes.value.items[0].volumeInfo || {};
+    title = info.title || '';
+    if (info.subtitle && title.length < 35) title = `${title}: ${info.subtitle}`;
+    author = Array.isArray(info.authors) ? info.authors.join(', ') : '';
+    rawCats = info.categories || [];
+    const thumb = info.imageLinks && (info.imageLinks.thumbnail || info.imageLinks.smallThumbnail);
+    if (thumb) cover = thumb.replace(/^http:\/\//i, 'https://').replace('&edge=curl', '');
+  }
+
+  if (olRes.status === 'fulfilled' && olRes.value && olRes.value[`ISBN:${isbn}`]) {
+    const ol = olRes.value[`ISBN:${isbn}`];
+    if (!title && ol.title) title = ol.title;
+    if (!author && Array.isArray(ol.authors)) author = ol.authors.map(a => a.name).join(', ');
+    if (!rawCats.length && Array.isArray(ol.subjects)) rawCats = ol.subjects.map(s => s.name || s);
+    if (!cover && ol.cover) cover = ol.cover.medium || ol.cover.large || ol.cover.small || '';
+  }
+
+  if (!title) throw new Error(`Kein Buch für ISBN ${isbn} gefunden.`);
+  if (!cover) cover = `https://covers.openlibrary.org/b/isbn/${isbn}-M.jpg`;
+
+  return {
+    title,
+    author,
+    cat: mapGermanCategory(rawCats),
+    cover,
+    kw: extractCleanKeywords(rawCats)
+  };
+}
 
 async function searchBookCovers(title, author) {
   const qTitle = (title || '').trim();
@@ -337,6 +410,180 @@ async function searchBookCovers(title, author) {
   return candidates.sort((a, b) => b.score - a.score).slice(0, 6);
 }
 
+function IsbnScannerModal({onDetected, onClose}) {
+  const [manualIsbn, setManualIsbn] = useState('');
+  const [status, setStatus] = useState('Kamera wird gestartet … Halte den Barcode auf der Buchrückseite ins Bild.');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const scannerRef = useRef(null);
+  const handledRef = useRef(false);
+
+  const handleIsbn = async code => {
+    if (handledRef.current || busy) return;
+    handledRef.current = true;
+    setBusy(true);
+    setErr('');
+    setStatus(`ISBN ${code} erkannt – lade Buchdaten …`);
+    try {
+      if (scannerRef.current) {
+        try { await scannerRef.current.stop(); } catch (e) {}
+      }
+      const bookData = await lookupBookByIsbn(code);
+      onDetected(bookData);
+    } catch (e) {
+      setErr((e && e.message) || 'Buch konnte nicht geladen werden.');
+      setBusy(false);
+      handledRef.current = false;
+    }
+  };
+
+  useEffect(() => {
+    let mounted = true;
+    if (!window.Html5Qrcode) {
+      setStatus('Kamera-Scanner nicht verfügbar – gib die ISBN unten manuell ein.');
+      return;
+    }
+    const html5Qr = new window.Html5Qrcode('isbn-reader');
+    scannerRef.current = html5Qr;
+
+    html5Qr.start(
+      {facingMode: 'environment'},
+      {fps: 10, qrbox: {width: 260, height: 130}},
+      decodedText => {
+        const clean = decodedText.replace(/[^0-9Xx]/g, '');
+        if (clean.length === 10 || clean.length === 13) {
+          handleIsbn(clean);
+        }
+      },
+      () => {}
+    ).then(() => {
+      if (mounted) setStatus('Halte den ISBN-Barcode (978…) ruhig vor die Kamera.');
+    }).catch(() => {
+      if (mounted) setStatus('Kein Kamerazugriff (z. B. am Mac oder abgelehnt) – gib die ISBN einfach unten ein:');
+    });
+
+    return () => {
+      mounted = false;
+      if (scannerRef.current) {
+        scannerRef.current.stop().then(() => scannerRef.current.clear()).catch(() => {});
+      }
+    };
+  }, []);
+
+  return html`<div className="modal-bg" onClick=${e => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="modal-card">
+      <div className="flex justify-between items-center mb-3">
+        <div className="flex items-center gap-2">
+          <${Ic} n="scan" s=${18}/>
+          <h3 className="serif text-xl font-semibold m-0">ISBN-Barcode scannen</h3>
+        </div>
+        <button type="button" className="btn" style=${{padding:'4px 8px'}} onClick=${onClose}><${Ic} n="x" s=${14}/></button>
+      </div>
+
+      <div id="isbn-reader" className="rounded-xl overflow-hidden mb-3" style=${{background:'var(--bg)',minHeight:180,border:'1.5px solid var(--line)'}}></div>
+      <p className="mut text-xs mb-3">${status}</p>
+
+      <div className="pt-3" style=${{borderTop:'1px dashed var(--line)'}}>
+        <label className="l" style=${{marginTop:0}}>Oder ISBN manuell eingeben (10- oder 13-stellig)</label>
+        <div className="flex gap-2">
+          <input className="inp" placeholder="z. B. 9783499626067" value=${manualIsbn} onInput=${e=>setManualIsbn(e.target.value)} onKeyDown=${e=>{if(e.key==='Enter'){e.preventDefault();handleIsbn(manualIsbn);}}}/>
+          <button type="button" className="btn p" disabled=${busy || manualIsbn.replace(/[^0-9Xx]/g,'').length < 10} onClick=${()=>handleIsbn(manualIsbn)}>Suchen</button>
+        </div>
+      </div>
+
+      ${err && html`<p className="bad text-sm mt-3 mb-0">${err}</p>`}
+    </div>
+  </div>`;
+}
+
+function RecommendModal({book, user, ps, followingIds, onClose, onSent}) {
+  const [targetUid, setTargetUid] = useState('');
+  const [note, setNote] = useState('');
+  const [sending, setSending] = useState(false);
+  const [err, setErr] = useState('');
+
+  const others = ps.filter(p => !user || p.id !== user.uid);
+  const friends = others.filter(p => followingIds.includes(p.id));
+  const pool = friends.length ? friends : others;
+
+  useEffect(() => {
+    if (!targetUid && pool.length) setTargetUid(pool[0].id);
+  }, [pool.length]);
+
+  async function sendRec() {
+    if (!db || !user || !targetUid) return;
+    const recipient = others.find(p => p.id === targetUid);
+    if (!recipient) return;
+    setSending(true); setErr('');
+    try {
+      const me = ps.find(p => p.id === user.uid);
+      await addDoc(collection(db, 'recommendations'), {
+        fromUid: user.uid,
+        fromName: (me && me.name) || user.displayName || 'Leseratte',
+        fromAvatar: (me && me.avatar) || user.photoURL || '📚',
+        toUid: recipient.id,
+        toName: recipient.name || 'Freund',
+        book: {
+          title: book.title,
+          author: book.author || '',
+          cat: book.cat || 'Sachbuch',
+          cover: book.cover || '',
+          kw: (book.kw || []).slice(0, 5),
+          rating: book.rating || 0,
+          fazit: (book.fazit || '').slice(0, 300)
+        },
+        note: note.trim().slice(0, 300),
+        at: Date.now(),
+        dismissed: false
+      });
+      onSent(recipient.name || 'deinen Freund');
+    } catch (e) {
+      setErr('Empfehlung konnte nicht gesendet werden: ' + e.message);
+      setSending(false);
+    }
+  }
+
+  return html`<div className="modal-bg" onClick=${e => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="modal-card">
+      <div className="flex justify-between items-center mb-3">
+        <div className="flex items-center gap-2">
+          <${Ic} n="send" s=${17}/>
+          <h3 className="serif text-xl font-semibold m-0">Buch an Freund empfehlen</h3>
+        </div>
+        <button type="button" className="btn" style=${{padding:'4px 8px'}} onClick=${onClose}><${Ic} n="x" s=${14}/></button>
+      </div>
+
+      <div className="flex gap-3 items-center p-3 rounded-xl mb-4" style=${{background:'var(--bg)',border:'1.5px solid var(--line)'}}>
+        <${BookCover} src=${book.cover} title=${book.title} author=${book.author} cat=${book.cat} w=${46} h=${68}/>
+        <div className="min-w-0">
+          <div className="serif font-semibold text-base truncate">${book.title}</div>
+          <div className="mut text-xs truncate">${book.author} · ${book.cat}</div>
+        </div>
+      </div>
+
+      ${!user ? html`
+        <p className="mut text-sm m-0">Melde dich zuerst im Tab <b>„Profil“</b> mit Google an, um Bücher an Freunde zu senden.</p>
+      ` : !pool.length ? html`
+        <p className="mut text-sm m-0">Es sind noch keine weiteren Nutzer angemeldet. Teile deinen Einladungslink im Tab <b>„Profil“</b> mit Freunden!</p>
+      ` : html`
+        <label className="l" style=${{marginTop:0}}>${friends.length ? 'Freund auswählen' : 'Nutzer auswählen'}</label>
+        <select className="inp" value=${targetUid} onChange=${e=>setTargetUid(e.target.value)}>
+          ${pool.map(p => html`<option key=${p.id} value=${p.id}>${p.name}</option>`)}
+        </select>
+
+        <label className="l">Persönliche Nachricht (optional)</label>
+        <textarea className="inp" rows="2" placeholder="Warum passt dieses Buch perfekt zu ihm/ihr?" value=${note} onInput=${e=>setNote(e.target.value)}/>
+
+        <div className="flex justify-end gap-2 mt-4">
+          <button type="button" className="btn" onClick=${onClose}>Abbrechen</button>
+          <button type="button" className="btn p" disabled=${sending || !targetUid} onClick=${sendRec}><${Ic} n="send" s=${14}/> ${sending ? 'Sende …' : 'Empfehlung senden'}</button>
+        </div>
+      `}
+      ${err && html`<p className="bad text-sm mt-3 mb-0">${err}</p>`}
+    </div>
+  </div>`;
+}
+
 function Stars({v=0, on, s=17, showNum=false}) {
   const baseId = useRef('st-' + uid()).current;
   const pick = val => { if (!on) return; on(v === val ? 0 : val); };
@@ -379,7 +626,7 @@ function Del({onDo, label, small}) {
   return html`<button className="btn" style=${small?{padding:'3px 7px'}:{}} aria-label=${label||'Löschen'} onClick=${go}>${a ? html`<span className="bad font-semibold">Wirklich löschen?</span>` : html`<${Ic} n="trash" s=${small?13:14}/>${label?' '+label:''}`}</button>`;
 }
 
-function Form({init, d, addTag, onSave, onCancel}) {
+function Form({init, d, addTag, onSave, onCancel, onOpenScanner}) {
   const [f, setF] = useState({kw: [], cover: '', comment: '', ...init});
   const [manualCover, setManualCover] = useState(Boolean(init.cover));
   const [ns, setNs] = useState('');
@@ -387,6 +634,12 @@ function Form({init, d, addTag, onSave, onCancel}) {
   const [nkw, setNkw] = useState('');
   const [covers, setCovers] = useState([]);
   const [loadingCov, setLoadingCov] = useState(false);
+
+  useEffect(() => {
+    setF(prev => ({...prev, ...init}));
+    if (init.cover) setManualCover(true);
+  }, [init.title, init.author, init.cover]);
+
   const set = (k, v) => setF(x => ({...x, [k]: v}));
   const tog = (k, t) => set(k, (f[k]||[]).includes(t) ? f[k].filter(y=>y!==t) : [...(f[k]||[]), t]);
   const add = (k, v, clr) => { const t = v.trim(); if (!t) return; addTag(k, t); if (!(f[k]||[]).includes(t)) set(k, [...(f[k]||[]), t]); clr(''); };
@@ -431,6 +684,11 @@ function Form({init, d, addTag, onSave, onCancel}) {
   const kwPool = [...new Set([...DEFAULT_KW, ...(d.ckw||[]), ...d.books.flatMap(b=>b.kw||[])])];
 
   return html`<div className="card p-5 mb-6">
+    <div className="flex justify-between items-center mb-2">
+      <span className="text-xs font-semibold uppercase tracking-wider mut">${f.id ? 'Buch bearbeiten' : 'Neues Buch eintragen'}</span>
+      ${onOpenScanner && html`<button type="button" className="btn" style=${{padding:'4px 10px',fontSize:12}} onClick=${onOpenScanner}><${Ic} n="scan" s=${14}/> Per ISBN-Barcode ausfüllen</button>`}
+    </div>
+
     <div className="flex gap-4 items-start">
       <div className="hidden sm:block pt-5">
         <${BookCover} src=${f.cover} title=${f.title} author=${f.author} cat=${f.cat} w=${78} h=${116}/>
@@ -465,7 +723,7 @@ function Form({init, d, addTag, onSave, onCancel}) {
       </div>
     </div>
 
-    <label className="l">Schlagwörter / Themen-Tags (${(f.kw||[]).length} / 5 — erscheinen im Freunde-Feed)</label>
+    <label className="l">Schlagwörter / Themen-Tags (${(f.kw||[]).length} / 5 — erscheinen im Freunde-Feed & Themen-Netzwerk)</label>
     <div className="flex flex-wrap gap-1.5 mb-2">
       ${(f.kw||[]).map(t => html`<button type="button" key=${t} className="chip k on" onClick=${()=>tog('kw',t)}>#${t} ×</button>`)}
     </div>
@@ -498,12 +756,14 @@ function Form({init, d, addTag, onSave, onCancel}) {
   </div>`;
 }
 
-function Library({d, upd}) {
+function Library({d, upd, onRecommendBook, onNotify}) {
   const [q, setQ] = useState('');
   const [fs, setFs] = useState('');
   const [minR, setMinR] = useState(0);
   const [ft, setFt] = useState('');
   const [ed, setEd] = useState(null);
+  const [scanning, setScanning] = useState(false);
+
   const all = [...new Set([...ST, ...WT, ...d.cs, ...d.cw, ...(d.ckw||[]), ...d.books.flatMap(b=>b.kw||[])])];
   const top5 = d.top5 || [];
 
@@ -530,15 +790,32 @@ function Library({d, upd}) {
     }
   };
 
+  const handleIsbnDetected = scanned => {
+    setScanning(false);
+    (scanned.kw || []).forEach(k => addTag('kw', k));
+    setEd(prev => ({
+      ...(prev || blank),
+      title: scanned.title || (prev && prev.title) || '',
+      author: scanned.author || (prev && prev.author) || '',
+      cat: scanned.cat || (prev && prev.cat) || 'Sachbuch',
+      cover: scanned.cover || (prev && prev.cover) || '',
+      kw: (scanned.kw && scanned.kw.length ? scanned.kw : (prev && prev.kw) || []).slice(0, 5)
+    }));
+    if (onNotify) onNotify(`„${scanned.title}“ per ISBN geladen.`);
+  };
+
   return html`<div>
     <div className="flex flex-wrap gap-2 items-center mb-5">
       <div className="relative flex-1" style=${{minWidth:180}}><span className="mut absolute" style=${{left:10,top:9}}><${Ic} n="search" s=${15}/></span><input className="inp" style=${{paddingLeft:32}} placeholder="Titel, Autor, Kommentar, Schlagwort …" value=${q} onInput=${e=>setQ(e.target.value)}/></div>
       <select className="inp" style=${{width:'auto'}} value=${fs} onChange=${e=>setFs(e.target.value)}><option value="">Alle Status</option>${STAT.map(s=>html`<option key=${s}>${s}</option>`)}</select>
       <select className="inp" style=${{width:'auto'}} value=${minR} onChange=${e=>setMinR(+e.target.value)}>${[0,1,2,2.5,3,3.5,4,4.5,5].map(n=>html`<option key=${n} value=${n}>${n?'≥ '+fmtRating(n)+' ★':'Alle Sterne'}</option>`)}</select>
       <select className="inp" style=${{width:'auto',maxWidth:200}} value=${ft} onChange=${e=>setFt(e.target.value)}><option value="">Alle Tags & Schlagwörter</option>${all.map(t=>html`<option key=${t}>${t}</option>`)}</select>
-      <button className="btn p" onClick=${()=>setEd(blank)}><${Ic} n="plus" s=${15}/> Buch</button>
+      <button type="button" className="btn" onClick=${()=>setScanning(true)}><${Ic} n="scan" s=${15}/> ISBN scannen</button>
+      <button type="button" className="btn p" onClick=${()=>setEd(blank)}><${Ic} n="plus" s=${15}/> Buch</button>
     </div>
-    ${ed && html`<${Form} key=${ed.id||'new'} init=${ed} d=${d} addTag=${addTag} onSave=${onSave} onCancel=${()=>setEd(null)}/>`}
+
+    ${scanning && html`<${IsbnScannerModal} onDetected=${handleIsbnDetected} onClose=${()=>setScanning(false)}/>`}
+    ${ed && html`<${Form} key=${ed.id||'new'} init=${ed} d=${d} addTag=${addTag} onSave=${onSave} onCancel=${()=>setEd(null)} onOpenScanner=${()=>setScanning(true)}/>`}
     ${!list.length && html`<p className="mut text-center py-12">Keine Bücher gefunden.</p>`}
     <div className="grid gap-3">${list.map(b => {
       const rank = top5.indexOf(b.id);
@@ -553,7 +830,10 @@ function Library({d, upd}) {
               </div>
               <div className="flex flex-col items-end gap-1.5">
                 <${Stars} v=${b.rating||0} showNum=${true}/>
-                <div className="flex items-center gap-1">
+                <div className="flex flex-wrap justify-end items-center gap-1">
+                  <button type="button" className="chip" title="Buch direkt einem Freund empfehlen" onClick=${()=>onRecommendBook(b)}>
+                    <${Ic} n="send" s=${11}/> Empfehlen
+                  </button>
                   <button type="button" className=${'chip top '+(rank>=0?'on':'')} disabled=${rank<0 && top5.length>=5} title=${rank>=0?'Aus Top 5 entfernen':top5.length>=5?'Bereits 5 Favoriten gewählt':'Zu Top 5 Favoriten hinzufügen'} onClick=${()=>toggleTop5(b.id)}>
                     ${rank>=0 ? `★ #${rank+1}` : '☆ Top 5'}
                   </button>
@@ -707,6 +987,227 @@ function persona(bs) {
   return {emoji: x[0], name: x[1], desc: x[2]};
 }
 
+function KnowledgeGraph({books}) {
+  const [selectedId, setSelectedId] = useState(null);
+  const [catFilter, setCatFilter] = useState('');
+  const [nodes, setNodes] = useState([]);
+  const [edges, setEdges] = useState([]);
+  const [dragId, setDragId] = useState(null);
+  const svgRef = useRef(null);
+
+  const filteredBooks = useMemo(
+    () => books.filter(b => !catFilter || b.cat === catFilter),
+    [books, catFilter]
+  );
+
+  useEffect(() => {
+    const W = 720, H = 430, cx = W / 2, cy = H / 2;
+    const rawNodes = [];
+    const rawEdges = [];
+    const kwCounts = {};
+
+    filteredBooks.forEach(b => {
+      (b.kw || []).forEach(k => { kwCounts[k] = (kwCounts[k] || 0) + 1; });
+    });
+
+    const activeKws = Object.keys(kwCounts);
+    filteredBooks.forEach((b, i) => {
+      const angle = (i / Math.max(1, filteredBooks.length)) * Math.PI * 2;
+      rawNodes.push({
+        id: 'b:' + b.id,
+        type: 'book',
+        label: b.title.length > 26 ? b.title.slice(0, 24) + '…' : b.title,
+        fullTitle: b.title,
+        author: b.author,
+        cat: b.cat,
+        rating: b.rating || 0,
+        fazit: b.fazit || '',
+        color: catCol(b.cat),
+        r: 16 + (b.rating || 0) * 1.6,
+        x: cx + Math.cos(angle) * 145 + (Math.random() - 0.5) * 20,
+        y: cy + Math.sin(angle) * 115 + (Math.random() - 0.5) * 20,
+        vx: 0, vy: 0
+      });
+    });
+
+    activeKws.forEach((k, i) => {
+      const angle = (i / Math.max(1, activeKws.length)) * Math.PI * 2 + 0.4;
+      const deg = kwCounts[k];
+      rawNodes.push({
+        id: 'k:' + k,
+        type: 'kw',
+        label: '#' + k,
+        rawKw: k,
+        deg,
+        r: 11 + Math.min(8, deg * 2.5),
+        x: cx + Math.cos(angle) * 85 + (Math.random() - 0.5) * 20,
+        y: cy + Math.sin(angle) * 70 + (Math.random() - 0.5) * 20,
+        vx: 0, vy: 0
+      });
+    });
+
+    filteredBooks.forEach(b => {
+      (b.kw || []).forEach(k => {
+        rawEdges.push({source: 'b:' + b.id, target: 'k:' + k, kind: 'kw'});
+      });
+    });
+
+    for (let i = 0; i < filteredBooks.length; i++) {
+      for (let j = i + 1; j < filteredBooks.length; j++) {
+        if (filteredBooks[i].author && filteredBooks[i].author.trim().toLowerCase() === filteredBooks[j].author.trim().toLowerCase()) {
+          rawEdges.push({source: 'b:' + filteredBooks[i].id, target: 'b:' + filteredBooks[j].id, kind: 'author'});
+        }
+      }
+    }
+
+    const idxMap = new Map(rawNodes.map((n, idx) => [n.id, idx]));
+    for (let step = 0; step < 140; step++) {
+      for (let i = 0; i < rawNodes.length; i++) {
+        for (let j = i + 1; j < rawNodes.length; j++) {
+          const a = rawNodes[i], b = rawNodes[j];
+          let dx = b.x - a.x, dy = b.y - a.y;
+          let dist = Math.hypot(dx, dy) || 1;
+          const minDist = a.r + b.r + 36;
+          if (dist < minDist) {
+            const f = (minDist - dist) * 0.06;
+            const fx = (dx / dist) * f, fy = (dy / dist) * f;
+            a.vx -= fx; a.vy -= fy;
+            b.vx += fx; b.vy += fy;
+          }
+        }
+      }
+      for (const e of rawEdges) {
+        const a = rawNodes[idxMap.get(e.source)], b = rawNodes[idxMap.get(e.target)];
+        if (!a || !b) continue;
+        const dx = b.x - a.x, dy = b.y - a.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        const targetDist = e.kind === 'author' ? 115 : 88;
+        const f = (dist - targetDist) * 0.035;
+        const fx = (dx / dist) * f, fy = (dy / dist) * f;
+        a.vx += fx; a.vy += fy;
+        b.vx -= fx; b.vy -= fy;
+      }
+      for (const n of rawNodes) {
+        n.vx += (cx - n.x) * 0.012;
+        n.vy += (cy - n.y) * 0.012;
+        n.vx *= 0.82;
+        n.vy *= 0.82;
+        n.x = Math.max(44, Math.min(W - 44, n.x + n.vx));
+        n.y = Math.max(32, Math.min(H - 36, n.y + n.vy));
+      }
+    }
+
+    setNodes(rawNodes);
+    setEdges(rawEdges);
+    setSelectedId(null);
+  }, [filteredBooks]);
+
+  const toSvgCoords = e => {
+    const svg = svgRef.current;
+    if (!svg) return {x: 360, y: 215};
+    const rect = svg.getBoundingClientRect();
+    return {
+      x: ((e.clientX - rect.left) / rect.width) * 720,
+      y: ((e.clientY - rect.top) / rect.height) * 430
+    };
+  };
+
+  const onPointerMove = e => {
+    if (!dragId) return;
+    const pt = toSvgCoords(e);
+    setNodes(prev => prev.map(n => n.id === dragId ? {
+      ...n,
+      x: Math.max(36, Math.min(684, pt.x)),
+      y: Math.max(28, Math.min(402, pt.y))
+    } : n));
+  };
+
+  const nodeMap = useMemo(() => new Map(nodes.map(n => [n.id, n])), [nodes]);
+  const connectedIds = useMemo(() => {
+    if (!selectedId) return null;
+    const set = new Set([selectedId]);
+    edges.forEach(e => {
+      if (e.source === selectedId) set.add(e.target);
+      if (e.target === selectedId) set.add(e.source);
+    });
+    return set;
+  }, [selectedId, edges]);
+
+  const selectedNode = selectedId ? nodeMap.get(selectedId) : null;
+  const cats = [...new Set(books.map(b => b.cat).filter(Boolean))];
+
+  return html`<div className="card p-5">
+    <div className="flex flex-wrap justify-between items-center gap-2 mb-3">
+      <div className="flex items-center gap-2">
+        <${Ic} n="net" s=${18}/>
+        <h3 className="serif text-lg font-medium m-0">Themen-Netzwerk (Knowledge Graph)</h3>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <select className="inp text-xs" style=${{width:'auto',padding:'4px 8px'}} value=${catFilter} onChange=${e=>setCatFilter(e.target.value)}>
+          <option value="">Alle Kategorien</option>
+          ${cats.map(c => html`<option key=${c} value=${c}>${c}</option>`)}
+        </select>
+        ${selectedId && html`<button type="button" className="chip" onClick=${()=>setSelectedId(null)}>Auswahl aufheben</button>`}
+      </div>
+    </div>
+
+    <p className="mut text-xs mt-0 mb-3">Ziehe Bücher oder #Schlagwörter frei über die Karte oder tippe einen Knoten an, um thematische Brücken zu entdecken.</p>
+
+    ${!nodes.length ? html`<p className="mut text-sm py-8 text-center">Füge Bücher mit Schlagwörtern hinzu, um dein Themen-Netzwerk zu sehen.</p>` : html`
+      <div className="graph-wrap" onPointerMove=${onPointerMove} onPointerUp=${()=>setDragId(null)} onPointerLeave=${()=>setDragId(null)}>
+        <svg ref=${svgRef} viewBox="0 0 720 430" style=${{width:'100%',height:'auto',display:'block',userSelect:'none'}}>
+          ${edges.map((e, idx) => {
+            const a = nodeMap.get(e.source), b = nodeMap.get(e.target);
+            if (!a || !b) return null;
+            const active = !connectedIds || (connectedIds.has(a.id) && connectedIds.has(b.id));
+            return html`<line key=${idx} x1=${a.x} y1=${a.y} x2=${b.x} y2=${b.y}
+              stroke=${e.kind === 'author' ? 'var(--acc)' : 'var(--line)'}
+              strokeWidth=${active ? (connectedIds ? 2.2 : 1.5) : 0.8}
+              strokeDasharray=${e.kind === 'author' ? '5 4' : 'none'}
+              opacity=${active ? 0.9 : 0.2}/>`;
+          })}
+
+          ${nodes.map(n => {
+            const active = !connectedIds || connectedIds.has(n.id);
+            const isSel = selectedId === n.id;
+            return html`<g key=${n.id} transform=${`translate(${n.x},${n.y})`}
+              style=${{cursor:'grab', opacity: active ? 1 : 0.24, transition: dragId === n.id ? 'none' : 'opacity .2s'}}
+              onPointerDown=${e => { e.stopPropagation(); setDragId(n.id); setSelectedId(n.id); }}>
+              ${n.type === 'book' ? html`
+                <circle r=${n.r} fill=${n.color} stroke="var(--ink)" strokeWidth=${isSel ? 3.5 : 2}/>
+                <text y="3" textAnchor="middle" fill="#fffaf0" fontSize="9.5" fontWeight="700">${n.rating > 0 ? fmtRating(n.rating) : '📖'}</text>
+                <text y=${n.r + 13} textAnchor="middle" fill="var(--fg)" fontSize="10.5" fontWeight="600">${n.label}</text>
+              ` : html`
+                <rect x=${-(n.label.length * 3.4 + 8)} y="-11" width=${n.label.length * 6.8 + 16} height="22" rx="11"
+                  fill=${isSel ? 'var(--kw)' : 'var(--card)'} stroke="var(--ink)" strokeWidth=${isSel ? 2.5 : 1.5}/>
+                <text y="3.5" textAnchor="middle" fill=${isSel ? 'var(--accfg)' : 'var(--kw)'} fontSize="10" fontWeight="700">${n.label}</text>
+              `}
+            </g>`;
+          })}
+        </svg>
+      </div>
+
+      <div className="flex flex-wrap gap-4 mt-2.5 text-xs mut">
+        <span className="inline-flex items-center gap-1.5"><i style=${{width:10,height:10,borderRadius:99,background:'var(--acc)',display:'inline-block',border:'1.5px solid var(--ink)'}}/> Buch (Zahl = Sterne)</span>
+        <span className="inline-flex items-center gap-1.5"><i style=${{width:14,height:10,borderRadius:99,background:'var(--card)',display:'inline-block',border:'1.5px solid var(--ink)'}}/> #Schlagwort-Knoten</span>
+        <span>Gestrichelt = Gleicher Autor</span>
+      </div>
+
+      ${selectedNode && html`<div className="note-box mt-3 text-sm">
+        ${selectedNode.type === 'book' ? html`
+          <div className="font-semibold serif text-base">${selectedNode.fullTitle} <span className="mut font-normal text-xs">· ${selectedNode.author} (${selectedNode.cat})</span></div>
+          ${selectedNode.fazit && html`<p className="m-0 mt-1 text-xs" style=${{lineHeight:1.5}}>${selectedNode.fazit}</p>`}
+        ` : html`
+          <div className="font-semibold kwc">${selectedNode.label} · verknüpft mit ${selectedNode.deg} ${selectedNode.deg === 1 ? 'Buch' : 'Büchern'}</div>
+          <div className="text-xs mut mt-1">
+            Bücher: ${filteredBooks.filter(b => (b.kw || []).includes(selectedNode.rawKw)).map(b => b.title).join(' · ')}
+          </div>
+        `}
+      </div>`}
+    `}
+  </div>`;
+}
+
 function Dna({d}) {
   const rated = d.books.filter(b => b.rating > 0);
   const hi = rated.filter(b => b.rating >= 4), lo = rated.filter(b => b.rating < 4);
@@ -718,8 +1219,10 @@ function Dna({d}) {
   const pe = persona(d.books);
   const top5Books = (d.top5 || []).map(id => d.books.find(b => b.id === id)).filter(Boolean);
   const Box = ({t, children}) => html`<div className="card p-5"><h3 className="serif text-lg font-medium mt-0 mb-4">${t}</h3>${children}</div>`;
+
   return html`<div className="grid gap-4">
     <div className="card p-5 flex items-center gap-4"><span className="text-5xl">${pe.emoji}</span><div><div className="mut text-xs uppercase tracking-wider">Dein Lese-Spitzname</div><div className="serif text-2xl font-semibold">${pe.name}</div><div className="mut text-sm">${pe.desc}</div></div></div>
+
     ${top5Books.length > 0 && html`<${Box} t="Deine Top 5 Favoriten">
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
         ${top5Books.map((b, idx) => html`<div key=${b.id} className="flex flex-col items-center text-center">
@@ -732,6 +1235,9 @@ function Dna({d}) {
         </div>`)}
       </div>
     <//>`}
+
+    <${KnowledgeGraph} books=${d.books}/>
+
     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">${[['Bücher',d.books.length],['Gelesen',stat('Gelesen')],['Merkliste',stat('Merkliste')],['Ø Bewertung',rated.length?fmtNum(avg(rated.map(b=>b.rating)),2):'–']].map(([l,v]) => html`<div key=${l} className="card p-4"><div className="mut text-xs uppercase tracking-wider">${l}</div><div className="serif text-3xl mt-1">${v}</div></div>`)}</div>
     <div className="grid md:grid-cols-2 gap-4">
       <${Box} t="Top-Stärken (≥ 4,0 Sterne)"><${Bars} rows=${top} cls="var(--good)" max=${Math.max(1,...top.map(x=>x[1]))}/><//>
@@ -744,112 +1250,45 @@ function Dna({d}) {
   </div>`;
 }
 
-function Friends({d, upd, user, cloudLoaded, restoreFromCloud}) {
-  const [ps, setPs] = useState([]);
-  const [comments, setComments] = useState([]);
+function FriendsFeed({d, upd, user, ps, comments, incomingRecs, onRecommendBook, onSwitchToProfile}) {
   const [drafts, setDrafts] = useState({});
-  const [friendQ, setFriendQ] = useState('');
-  const [copied, setCopied] = useState(false);
-  const [nm, setNm] = useState('');
-  const [autoSync, setAutoSync] = useState(true);
   const [view, setView] = useState('feed');
   const [filter, setFilter] = useState('all');
-  const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
-  const avFile = useRef();
-
-  useEffect(() => {
-    if (!db || !user) { setPs([]); setComments([]); return; }
-    const unsubP = onSnapshot(collection(db, 'profiles'), snap => {
-      setPs(snap.docs.map(z => ({id: z.id, ...z.data()})));
-    }, e => setMsg('Fehler beim Laden der Profile: ' + e.message));
-
-    const unsubC = onSnapshot(collection(db, 'comments'), snap => {
-      setComments(snap.docs.map(z => ({id: z.id, ...z.data()})));
-    }, () => {});
-
-    return () => { unsubP(); unsubC(); };
-  }, [user]);
-
-  const mine = user && ps.find(p => p.id === user.uid);
-  useEffect(() => {
-    if (mine && !nm) setNm(mine.name || '');
-    else if (user && !nm && user.displayName) setNm(user.displayName);
-  }, [mine, user]);
-
-  const currentAvatar = d.avatar || (mine && mine.avatar) || (user && user.photoURL) || '📚';
-  const top5Ids = d.top5 || [];
-  const myTop5Books = top5Ids.map(id => d.books.find(b => b.id === id)).filter(Boolean);
-  const followingIds = (mine && Array.isArray(mine.following)) ? mine.following : [];
-  const onlySample = d.books.length > 0 && d.books.every(b => b.sample);
-
-  const buildPayload = (overrides = {}) => {
-    const resolvedTop5 = (overrides.top5Ids || top5Ids)
-      .map(id => d.books.find(b => b.id === id))
-      .filter(Boolean)
-      .slice(0, 5)
-      .map(b => ({id: b.id, t: b.title, a: b.author, c: b.cat, r: b.rating || 0, cov: b.cover || ''}));
-
-    const finalName = ((overrides.name !== undefined ? overrides.name : nm).trim() || (user && user.displayName) || 'Anonyme Leseratte').slice(0, 30);
-
-    return {
-      name: finalName,
-      emailLower: (user && user.email ? user.email.toLowerCase() : ''),
-      avatar: overrides.avatar !== undefined ? overrides.avatar : currentAvatar,
-      at: Date.now(),
-      liked: overrides.liked !== undefined ? overrides.liked : (mine ? (mine.liked || []) : []),
-      following: overrides.following !== undefined ? overrides.following : followingIds,
-      top5: resolvedTop5,
-      books: d.books.slice(0, 300).map(b => ({
-        id: b.id, t: b.title, a: b.author, c: b.cat, st: b.status, r: b.rating || 0,
-        cov: b.cover || '', kw: (b.kw || []).slice(0, 5), s: b.s || [], w: b.w || [],
-        f: (b.fazit || '').slice(0, 400), cm: (b.comment || '').slice(0, 500), at: b.updatedAt || Date.now()
-      }))
-    };
-  };
-
-  useEffect(() => {
-    if (!db || !user || !mine || !autoSync || !cloudLoaded || onlySample) return;
-    const t = setTimeout(() => {
-      setDoc(doc(db, 'profiles', user.uid), buildPayload()).catch(() => {});
-    }, 900);
-    return () => clearTimeout(t);
-  }, [d.books, d.top5, d.avatar, autoSync, cloudLoaded]);
 
   if (!isFirebaseConfigured) {
     return html`<div className="card p-5">
       <h3 className="serif text-xl font-medium mt-0 mb-2">Firebase noch nicht eingerichtet</h3>
-      <p className="mut text-sm mb-0">Trage oben in der <code>index.html</code> unter <code>FIREBASE_CONFIG</code> deine Projektdaten aus der Firebase Console ein.</p>
+      <p className="mut text-sm mb-0">Trage oben in der <code>index.html</code> unter <code>FIREBASE_CONFIG</code> deine Projektdaten ein.</p>
     </div>`;
   }
 
   if (!user) {
     return html`<div className="card p-6 text-center">
-      <h3 className="serif text-2xl font-medium mt-0 mb-2">Mit Google anmelden</h3>
-      <p className="mut text-sm max-w-md mx-auto mb-5">Melde dich mit deinem Google-Konto an, um dein Profil und deine Bücher dauerhaft in der Cloud zu sichern, Freunde zu suchen und Bewertungen zu kommentieren.</p>
+      <h3 className="serif text-2xl font-medium mt-0 mb-2">Freunde-Feed</h3>
+      <p className="mut text-sm max-w-md mx-auto mb-5">Melde dich mit Google an, um die Lese-Logs deiner Freunde zu verfolgen, Bewertungen zu liken und Buchempfehlungen auszutauschen.</p>
       <button className="btn p" onClick=${()=>signInWithPopup(auth, provider).catch(e=>setMsg(e.message))}><${Ic} n="user" s=${15}/> Mit Google anmelden</button>
       ${msg && html`<p className="bad text-sm mt-3 mb-0">${msg}</p>`}
     </div>`;
   }
 
-  async function share() {
-    setBusy(true); setMsg('');
-    try {
-      await setDoc(doc(db, 'profiles', user.uid), buildPayload());
-      setMsg('Profil & Bücher dauerhaft in der Cloud gespeichert.');
-    } catch (e) { setMsg('Speichern fehlgeschlagen: ' + e.message); }
-    setBusy(false);
-  }
+  const mine = ps.find(p => p.id === user.uid);
+  const followingIds = (mine && Array.isArray(mine.following)) ? mine.following : [];
+  const currentAvatar = d.avatar || (mine && mine.avatar) || user.photoURL || '📚';
+  const myName = (mine && mine.name) || user.displayName || 'Leseratte';
 
-  const pullCloud = () => {
-    if (!mine || !Array.isArray(mine.books) || !mine.books.length) return;
-    restoreFromCloud(mine);
-    setMsg(`${mine.books.length} Bücher aus deinem Google-Cloud-Profil geladen.`);
-  };
-
-  const rm = async () => {
-    try { await deleteDoc(doc(db, 'profiles', user.uid)); setMsg('Profil aus der Cloud entfernt.'); }
-    catch (e) { setMsg(e.message); }
+  const savePartialMine = async patch => {
+    const base = mine || {
+      name: myName,
+      emailLower: (user.email || '').toLowerCase(),
+      avatar: currentAvatar,
+      at: Date.now(),
+      liked: [],
+      following: [],
+      top5: [],
+      books: []
+    };
+    await setDoc(doc(db, 'profiles', user.uid), {...base, ...patch});
   };
 
   async function toggleFriend(targetUid) {
@@ -857,59 +1296,19 @@ function Friends({d, upd, user, cloudLoaded, restoreFromCloud}) {
       ? followingIds.filter(id => id !== targetUid)
       : [...followingIds, targetUid];
     try {
-      await setDoc(doc(db, 'profiles', user.uid), buildPayload({following: next}));
+      await savePartialMine({following: next});
       const target = ps.find(p => p.id === targetUid);
       setMsg(next.includes(targetUid)
         ? `${target ? target.name : 'Nutzer'} als Freund hinzugefügt.`
-        : `${target ? target.name : 'Nutzer'} aus deiner Freundesliste entfernt.`);
-    } catch (e) {
-      setMsg('Freund konnte nicht gespeichert werden: ' + e.message);
-    }
+        : `${target ? target.name : 'Nutzer'} entfernt.`);
+    } catch (e) { setMsg(e.message); }
   }
-
-  function copyInvite() {
-    const url = window.location.origin + window.location.pathname;
-    if (navigator.clipboard) navigator.clipboard.writeText(url).catch(() => {});
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2500);
-  }
-
-  async function onAvatarFile(e) {
-    const file = e.target.files[0]; if (!file) return;
-    try {
-      const dataUrl = await compressAvatar(file);
-      upd({avatar: dataUrl});
-      await setDoc(doc(db, 'profiles', user.uid), buildPayload({avatar: dataUrl}));
-      setMsg('Profilbild aktualisiert.');
-    } catch (err) { setMsg('Bild konnte nicht verarbeitet werden.'); }
-    e.target.value = '';
-  }
-
-  const setAvatarChoice = async val => {
-    upd({avatar: val});
-    try { await setDoc(doc(db, 'profiles', user.uid), buildPayload({avatar: val})); } catch (e) {}
-  };
-
-  const setTop5Slot = async (slotIdx, bookId) => {
-    const next = [...top5Ids];
-    if (!bookId) {
-      next.splice(slotIdx, 1);
-    } else {
-      const existingIdx = next.indexOf(bookId);
-      if (existingIdx >= 0) next.splice(existingIdx, 1);
-      next.splice(slotIdx, 0, bookId);
-    }
-    const trimmed = next.slice(0, 5);
-    upd({top5: trimmed});
-    try { await setDoc(doc(db, 'profiles', user.uid), buildPayload({top5Ids: trimmed})); } catch (e) {}
-  };
 
   async function toggleLike(entryKey) {
     const cur = mine ? (mine.liked || []) : [];
     const next = cur.includes(entryKey) ? cur.filter(x => x !== entryKey) : [...cur, entryKey];
-    try {
-      await setDoc(doc(db, 'profiles', user.uid), buildPayload({liked: next}));
-    } catch (e) { setMsg('Like fehlgeschlagen: ' + e.message); }
+    try { await savePartialMine({liked: next}); }
+    catch (e) { setMsg('Like fehlgeschlagen: ' + e.message); }
   }
 
   async function submitComment(item) {
@@ -921,20 +1320,36 @@ function Friends({d, upd, user, cloudLoaded, restoreFromCloud}) {
         entryKey: item.key,
         targetUid: item.userId,
         uid: user.uid,
-        authorName: (nm.trim() || user.displayName || 'Leseratte').slice(0, 30),
+        authorName: myName.slice(0, 30),
         authorAvatar: currentAvatar,
         text: text.slice(0, 500),
         at: Date.now()
       });
-    } catch (e) {
-      setMsg('Kommentar konnte nicht gesendet werden: ' + e.message);
-    }
+    } catch (e) { setMsg('Kommentar konnte nicht gesendet werden: ' + e.message); }
   }
 
   async function removeComment(commentId) {
     try { await deleteDoc(doc(db, 'comments', commentId)); }
     catch (e) { setMsg(e.message); }
   }
+
+  const acceptRecommendation = async rec => {
+    const b = rec.book || {};
+    if (!myTitles.has((b.title || '').toLowerCase())) {
+      upd({books: [{
+        id: uid(), title: b.title || 'Unbekannt', author: b.author || '', cat: b.cat || 'Sachbuch',
+        status: 'Merkliste', rating: 0, cover: b.cover || '', kw: (b.kw || []).slice(0, 5),
+        s: [], w: [], fazit: '', comment: rec.note ? `Empfohlen von ${rec.fromName}: „${rec.note}“` : `Empfohlen von ${rec.fromName}`,
+        updatedAt: Date.now()
+      }, ...d.books]});
+    }
+    try { await updateDoc(doc(db, 'recommendations', rec.id), {dismissed: true}); } catch (e) {}
+    setMsg(`„${b.title}“ auf deine Merkliste gesetzt.`);
+  };
+
+  const dismissRecommendation = async recId => {
+    try { await updateDoc(doc(db, 'recommendations', recId), {dismissed: true}); } catch (e) {}
+  };
 
   const conv = p => (p.books || []).map((b, idx) => ({
     id: b.id || `${p.id}-${idx}`, title: b.t, author: b.a, cat: b.c, status: b.st,
@@ -962,12 +1377,6 @@ function Friends({d, upd, user, cloudLoaded, restoreFromCloud}) {
 
   const others = ps.filter(p => p.id !== user.uid);
   const myFriends = others.filter(p => followingIds.includes(p.id));
-  const fq = friendQ.trim().toLowerCase();
-  const searchResults = others.filter(p =>
-    !fq ||
-    (p.name || '').toLowerCase().includes(fq) ||
-    (p.emailLower || '').toLowerCase().includes(fq)
-  );
 
   const feedItems = ps.flatMap(p => {
     const bs = conv(p);
@@ -989,134 +1398,61 @@ function Friends({d, upd, user, cloudLoaded, restoreFromCloud}) {
   }).sort((a, b) => (b.book.at || 0) - (a.book.at || 0));
 
   const actionLabel = st => st === 'Gelesen' ? 'hat bewertet' : st === 'Lese ich' ? 'liest gerade' : 'will lesen';
-  const cloudCount = mine && Array.isArray(mine.books) ? mine.books.length : 0;
 
   return html`<div>
-    <div className="card p-5 mb-6">
-      <div className="flex flex-wrap justify-between items-center gap-2 mb-3">
-        <div className="flex items-center gap-2">
-          <${Ic} n="users" s=${18}/>
-          <h3 className="text-lg font-semibold m-0">Freunde suchen & hinzufügen</h3>
-        </div>
-        <button type="button" className="btn" style=${{padding:'5px 10px',fontSize:12}} onClick=${copyInvite}>
-          <${Ic} n=${copied?'check':'copy'} s=${13}/> ${copied ? 'Einladungslink kopiert!' : 'Einladungslink kopieren'}
-        </button>
+    ${incomingRecs.length > 0 && html`<div className="mb-6">
+      <div className="text-xs font-semibold uppercase tracking-wider mut mb-2.5 flex items-center gap-1.5">
+        <${Ic} n="send" s=${13}/> Direkte Buchempfehlungen für dich (${incomingRecs.length})
       </div>
-
-      <div className="relative mb-3">
-        <span className="mut absolute" style=${{left:10,top:9}}><${Ic} n="search" s=${15}/></span>
-        <input className="inp" style=${{paddingLeft:32}} placeholder="Freunde suchen nach Name oder E-Mail …" value=${friendQ} onInput=${e=>setFriendQ(e.target.value)}/>
-      </div>
-
-      ${!others.length ? html`
-        <p className="mut text-sm m-0">Außer dir hat sich noch niemand angemeldet. Klicke oben auf <b>„Einladungslink kopieren“</b> und schicke den Link an Freunde — sobald sie sich einmal mit Google anmelden, erscheinen sie hier sofort in der Suche.</p>
-      ` : html`
-        <div className="grid gap-2 max-h-64 overflow-y-auto pr-1">
-          ${searchResults.map(p => {
-            const bs = conv(p), pe = persona(bs), isFriend = followingIds.includes(p.id);
-            return html`<div key=${p.id} className="flex items-center justify-between gap-3 p-2.5 rounded-xl" style=${{background:'var(--bg)',border:'1.5px solid var(--line)'}}>
-              <div className="flex items-center gap-2.5 min-w-0">
-                <${Avatar} src=${p.avatar || pe.emoji} name=${p.name} size=${38}/>
-                <div className="min-w-0">
-                  <div className="font-semibold text-sm truncate">${p.name}</div>
-                  <div className="mut text-xs truncate">${pe.emoji} ${pe.name} · ${bs.length} Bücher</div>
+      <div className="grid gap-3">
+        ${incomingRecs.map(rec => {
+          const b = rec.book || {};
+          const alreadyHave = myTitles.has((b.title || '').toLowerCase());
+          return html`<div key=${rec.id} className="card p-4" style=${{borderColor:'var(--acc)'}}>
+            <div className="flex items-center justify-between gap-2 mb-2.5">
+              <div className="flex items-center gap-2 text-sm">
+                <${Avatar} src=${rec.fromAvatar} name=${rec.fromName} size=${28}/>
+                <span><b>${rec.fromName}</b> empfiehlt dir dieses Buch</span>
+              </div>
+              <span className="mut text-xs">${timeAgo(rec.at)}</span>
+            </div>
+            <div className="flex gap-3 items-start">
+              <${BookCover} src=${b.cover} title=${b.title} author=${b.author} cat=${b.cat} w=${50} h=${74}/>
+              <div className="flex-1 min-w-0">
+                <div className="serif font-semibold text-lg leading-tight">${b.title}</div>
+                <div className="mut text-xs mt-0.5">${b.author} · ${b.cat}</div>
+                ${rec.note && html`<div className="note-box text-sm mt-2">„${rec.note}“</div>`}
+                <div className="flex flex-wrap gap-2 mt-3">
+                  <button type="button" className="btn p" style=${{padding:'4px 10px',fontSize:12}} onClick=${()=>acceptRecommendation(rec)}>
+                    <${Ic} n="plus" s=${13}/> ${alreadyHave ? 'Schon in Bibliothek (Abhaken)' : 'Auf Merkliste setzen'}
+                  </button>
+                  <button type="button" className="btn" style=${{padding:'4px 10px',fontSize:12}} onClick=${()=>dismissRecommendation(rec.id)}>Ausblenden</button>
                 </div>
               </div>
-              <button type="button" className=${'btn '+(isFriend?'g':'p')} style=${{padding:'5px 11px',fontSize:12,flexShrink:0}} onClick=${()=>toggleFriend(p.id)}>
-                <${Ic} n=${isFriend?'check':'plus'} s=${13}/> ${isFriend ? 'Befreundet' : 'Hinzufügen'}
-              </button>
-            </div>`;
-          })}
-          ${!searchResults.length && html`<p className="mut text-sm m-0">Kein Nutzer für „${friendQ}“ gefunden.</p>`}
-        </div>
-      `}
-
-      ${myFriends.length > 0 && html`<div className="mt-3 pt-3" style=${{borderTop:'1px dashed var(--line)'}}>
-        <div className="text-xs font-semibold uppercase tracking-wider mut mb-2">Deine Freunde (${myFriends.length})</div>
-        <div className="flex flex-wrap gap-2">
-          ${myFriends.map(f => html`<span key=${f.id} className="kw-pill inline-flex items-center gap-1.5">
-            <${Avatar} src=${f.avatar} name=${f.name} size=${18}/>
-            <span>${f.name}</span>
-            <button type="button" className="mut hover:text-red-500 bg-transparent border-0 cursor-pointer p-0 ml-1" title="Entfernen" onClick=${()=>toggleFriend(f.id)}>×</button>
-          </span>`)}
-        </div>
-      </div>`}
-    </div>
-
-    <div className="card p-5 mb-6">
-      <div className="flex flex-wrap justify-between items-start gap-3 mb-4">
-        <div className="flex items-center gap-3.5">
-          <${Avatar} src=${currentAvatar} name=${nm||user.displayName} size=${58}/>
-          <div>
-            <h3 className="text-lg font-semibold m-0">Dein Profil & Cloud-Sync (${cloudCount} Bücher in Cloud)</h3>
-            <p className="mut text-xs m-0 mt-0.5">${user.email}</p>
-            <div className="flex flex-wrap gap-1.5 mt-2">
-              <button type="button" className="btn" style=${{padding:'4px 9px',fontSize:12}} onClick=${()=>avFile.current.click()}><${Ic} n="cam" s=${13}/> Bild hochladen</button>
-              <input ref=${avFile} type="file" accept="image/*" hidden onChange=${onAvatarFile}/>
-              ${user.photoURL && html`<button type="button" className="btn" style=${{padding:'4px 9px',fontSize:12}} onClick=${()=>setAvatarChoice(user.photoURL)}>Google-Bild</button>`}
             </div>
-          </div>
-        </div>
-        <button className="btn" onClick=${()=>signOut(auth)}><${Ic} n="out" s=${14}/> Abmelden</button>
+          </div>`;
+        })}
       </div>
-
-      <div className="flex flex-wrap items-center gap-1.5 mb-4">
-        <span className="mut text-xs mr-1">Oder Avatar wählen:</span>
-        ${AVATAR_EMOJIS.map(em => html`<button type="button" key=${em} className=${'chip '+(currentAvatar===em?'k on':'')} onClick=${()=>setAvatarChoice(em)}>${em}</button>`)}
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2 mb-4">
-        <input className="inp" style=${{maxWidth:220}} placeholder="Anzeigename" value=${nm} onInput=${e=>setNm(e.target.value)}/>
-        <button className="btn p" disabled=${busy} onClick=${share}>${cloudCount ? 'In Cloud speichern' : 'Bücher im Feed teilen'}</button>
-        ${cloudCount > 0 && html`<button type="button" className="btn" onClick=${pullCloud}><${Ic} n="cloud" s=${14}/> Aus Cloud laden (${cloudCount})</button>`}
-        ${mine && html`<${Del} label="Profil löschen" onDo=${rm}/>`}
-      </div>
-
-      <div className="pt-3" style=${{borderTop:'1px dashed var(--line)'}}>
-        <div className="flex justify-between items-center mb-2.5">
-          <span className="text-xs font-semibold uppercase tracking-wider mut">Deine Top 5 Bücher im Profil (${myTop5Books.length} / 5)</span>
-          <span className="text-xs mut">Auch in der Bibliothek über „☆ Top 5“ wählbar</span>
-        </div>
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-          ${[0,1,2,3,4].map(slotIdx => {
-            const b = myTop5Books[slotIdx];
-            return html`<div key=${slotIdx} className="p-2 rounded-xl flex flex-col items-center text-center" style=${{background:'var(--bg)',border:'1.5px dashed var(--line)'}}>
-              <span className="text-xs font-bold mb-1" style=${{color:'var(--acc)'}}>#${slotIdx+1}</span>
-              ${b ? html`
-                <${BookCover} src=${b.cover} title=${b.title} author=${b.author} cat=${b.cat} w=${56} h=${84}/>
-                <div className="serif text-xs font-semibold mt-1.5 line-clamp-1 w-full">${b.title}</div>
-                <button type="button" className="mut text-xs mt-1 hover:underline bg-transparent border-0 cursor-pointer" onClick=${()=>setTop5Slot(slotIdx, '')}>Entfernen</button>
-              ` : html`
-                <div className="flex items-center justify-center mut text-xs" style=${{width:56,height:84,border:'1.5px dashed var(--line)',borderRadius:6}}>Leer</div>
-                <select className="inp mt-1.5 text-xs" style=${{padding:'3px 4px',fontSize:11}} value="" onChange=${e=>setTop5Slot(slotIdx, e.target.value)}>
-                  <option value="">+ Buch</option>
-                  ${d.books.filter(x => !top5Ids.includes(x.id)).map(x => html`<option key=${x.id} value=${x.id}>${x.title}</option>`)}
-                </select>
-              `}
-            </div>`;
-          })}
-        </div>
-      </div>
-
-      ${mine && html`<label className="flex items-center gap-2 text-xs mut mt-3 cursor-pointer">
-        <input type="checkbox" checked=${autoSync} onChange=${e=>setAutoSync(e.target.checked)}/>
-        Änderungen automatisch auf meinem Google-Konto speichern
-      </label>`}
-      ${msg && html`<p className="text-sm good mb-0 mt-2">${msg}</p>`}
-    </div>
+    </div>`}
 
     <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
-      <div className="flex gap-2">
-        <button className=${'btn '+(view==='feed'?'p':'')} onClick=${()=>setView('feed')}>Letterboxd-Feed (${feedItems.length})</button>
-        <button className=${'btn '+(view==='shelf'?'p':'')} onClick=${()=>setView('shelf')}>Freunde-Profile (${myFriends.length || others.length})</button>
+      <div className="flex flex-wrap gap-2">
+        <button className=${'btn '+(view==='feed'?'p':'')} onClick=${()=>setView('feed')}>Activity-Feed (${feedItems.length})</button>
+        <button className=${'btn '+(view==='shelf'?'p':'')} onClick=${()=>setView('shelf')}>Freunde (${myFriends.length || others.length})</button>
+        <button type="button" className="btn" onClick=${onSwitchToProfile}><${Ic} n="users" s=${14}/> Freunde suchen</button>
       </div>
       ${view === 'feed' && html`<div className="flex flex-wrap gap-1.5">
         ${[['all','Alle Logs'],['friends','Freunde & Ich'],['reviews','Mit Text']].map(([k,l]) => html`<button key=${k} className=${'chip k '+(filter===k?'on':'')} onClick=${()=>setFilter(k)}>${l}</button>`)}
       </div>`}
     </div>
 
+    ${msg && html`<p className="text-sm good mb-4">${msg}</p>`}
+
     ${view === 'feed' ? html`
-      ${!feedItems.length && html`<p className="mut text-center py-10">Noch keine Einträge im Feed. Klicke oben auf <b>„Bücher im Feed teilen“</b> oder füge Freunde hinzu!</p>`}
+      ${!feedItems.length && html`<div className="card p-6 text-center">
+        <p className="mut text-sm mb-3">Noch keine Aktivitäten im Feed. Teile deine Bücher unter <b>„Profil“</b> oder füge dort Freunde hinzu!</p>
+        <button type="button" className="btn p" onClick=${onSwitchToProfile}>Zum Profil & Freunde suchen</button>
+      </div>`}
       <div className="grid gap-4">
         ${feedItems.map(item => {
           const b = item.book;
@@ -1166,16 +1502,19 @@ function Friends({d, upd, user, cloudLoaded, restoreFromCloud}) {
               </div>
             </div>
 
-            <div className="flex items-center justify-between gap-2 mt-4 pt-2.5" style=${{borderTop:'1px solid var(--line)'}}>
+            <div className="flex flex-wrap items-center justify-between gap-2 mt-4 pt-2.5" style=${{borderTop:'1px solid var(--line)'}}>
               <div className="flex items-center gap-2">
                 <button type="button" className="chip" style=${liked?{background:'var(--acc)',color:'var(--accfg)'}:{}} onClick=${()=>toggleLike(item.key)}>
                   <${Ic} n="heart" s=${13} fill=${liked}/> ${count > 0 ? count : 'Gefällt mir'}
                 </button>
                 <span className="mut text-xs inline-flex items-center gap-1"><${Ic} n="chat" s=${13}/> ${itemComments.length}</span>
               </div>
-              ${!item.isMe && html`<button type="button" className="btn" style=${{padding:'4px 10px',fontSize:12}} disabled=${inMyLib} onClick=${()=>addFromFriend(b)}>
-                <${Ic} n="plus" s=${13}/> ${inMyLib ? 'In deiner Bibliothek' : 'Auf Merkliste'}
-              </button>`}
+              <div className="flex items-center gap-1.5">
+                <button type="button" className="chip" onClick=${()=>onRecommendBook(b)}><${Ic} n="send" s=${11}/> Empfehlen</button>
+                ${!item.isMe && html`<button type="button" className="btn" style=${{padding:'4px 10px',fontSize:12}} disabled=${inMyLib} onClick=${()=>addFromFriend(b)}>
+                  <${Ic} n="plus" s=${13}/> ${inMyLib ? 'In Bibliothek' : 'Merkliste'}
+                </button>`}
+              </div>
             </div>
 
             <div className="mt-3 pt-2.5" style=${{borderTop:'1px dashed var(--line)'}}>
@@ -1200,7 +1539,7 @@ function Friends({d, upd, user, cloudLoaded, restoreFromCloud}) {
         })}
       </div>
     ` : html`
-      ${!others.length && html`<p className="mut text-center py-8">Noch keine anderen Nutzer angemeldet. Schicke den Einladungslink an Freunde!</p>`}
+      ${!others.length && html`<p className="mut text-center py-8">Noch keine anderen Nutzer angemeldet. Gehe auf <b>„Profil“</b> und kopiere den Einladungslink für deine Freunde!</p>`}
       <div className="grid gap-4">${(myFriends.length ? myFriends : others).map(p => {
         const bs = conv(p), pe = persona(bs), rt = bs.filter(b=>b.rating>0), sh = bs.filter(b=>myTitles.has(b.title.toLowerCase())).length;
         const topKws = countTags(bs, 'kw').slice(0, 5);
@@ -1249,6 +1588,272 @@ function Friends({d, upd, user, cloudLoaded, restoreFromCloud}) {
   </div>`;
 }
 
+function Profile({d, upd, user, ps, autoSync, setAutoSync, restoreFromCloud, onWipe}) {
+  const [friendQ, setFriendQ] = useState('');
+  const [copied, setCopied] = useState(false);
+  const [nm, setNm] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const avFile = useRef();
+
+  const mine = user && ps.find(p => p.id === user.uid);
+  useEffect(() => {
+    if (mine && !nm) setNm(mine.name || '');
+    else if (user && !nm && user.displayName) setNm(user.displayName);
+  }, [mine, user]);
+
+  if (!isFirebaseConfigured) {
+    return html`<div className="card p-5">
+      <h3 className="serif text-xl font-medium mt-0 mb-2">Firebase noch nicht eingerichtet</h3>
+      <p className="mut text-sm mb-0">Trage oben in der <code>index.html</code> unter <code>FIREBASE_CONFIG</code> deine Projektdaten aus der Firebase Console ein.</p>
+    </div>`;
+  }
+
+  if (!user) {
+    return html`<div className="card p-6 text-center">
+      <h3 className="serif text-2xl font-medium mt-0 mb-2">Dein Profil & Cloud-Sync</h3>
+      <p className="mut text-sm max-w-md mx-auto mb-5">Melde dich mit deinem Google-Konto an, um dein Profil und deine Bücher dauerhaft auf deiner E-Mail zu speichern, deine Top 5 zu pflegen und Freunde hinzuzufügen.</p>
+      <button className="btn p" onClick=${()=>signInWithPopup(auth, provider).catch(e=>setMsg(e.message))}><${Ic} n="user" s=${15}/> Mit Google anmelden</button>
+      ${msg && html`<p className="bad text-sm mt-3 mb-0">${msg}</p>`}
+    </div>`;
+  }
+
+  const currentAvatar = d.avatar || (mine && mine.avatar) || user.photoURL || '📚';
+  const top5Ids = d.top5 || [];
+  const myTop5Books = top5Ids.map(id => d.books.find(b => b.id === id)).filter(Boolean);
+  const followingIds = (mine && Array.isArray(mine.following)) ? mine.following : [];
+
+  const buildPayload = (overrides = {}) => {
+    const resolvedTop5 = (overrides.top5Ids || top5Ids)
+      .map(id => d.books.find(b => b.id === id))
+      .filter(Boolean)
+      .slice(0, 5)
+      .map(b => ({id: b.id, t: b.title, a: b.author, c: b.cat, r: b.rating || 0, cov: b.cover || ''}));
+
+    const finalName = ((overrides.name !== undefined ? overrides.name : nm).trim() || user.displayName || 'Anonyme Leseratte').slice(0, 30);
+
+    return {
+      name: finalName,
+      emailLower: (user.email ? user.email.toLowerCase() : ''),
+      avatar: overrides.avatar !== undefined ? overrides.avatar : currentAvatar,
+      at: Date.now(),
+      liked: overrides.liked !== undefined ? overrides.liked : (mine ? (mine.liked || []) : []),
+      following: overrides.following !== undefined ? overrides.following : followingIds,
+      top5: resolvedTop5,
+      books: d.books.slice(0, 300).map(b => ({
+        id: b.id, t: b.title, a: b.author, c: b.cat, st: b.status, r: b.rating || 0,
+        cov: b.cover || '', kw: (b.kw || []).slice(0, 5), s: b.s || [], w: b.w || [],
+        f: (b.fazit || '').slice(0, 400), cm: (b.comment || '').slice(0, 500), at: b.updatedAt || Date.now()
+      }))
+    };
+  };
+
+  async function share() {
+    setBusy(true); setMsg('');
+    try {
+      await setDoc(doc(db, 'profiles', user.uid), buildPayload());
+      setMsg('Profil & Bücher dauerhaft auf deinem Google-Konto gespeichert.');
+    } catch (e) { setMsg('Speichern fehlgeschlagen: ' + e.message); }
+    setBusy(false);
+  }
+
+  const pullCloud = () => {
+    if (!mine || !Array.isArray(mine.books) || !mine.books.length) return;
+    restoreFromCloud(mine);
+    setMsg(`${mine.books.length} Bücher aus deinem Google-Cloud-Profil geladen.`);
+  };
+
+  const rm = async () => {
+    try { await deleteDoc(doc(db, 'profiles', user.uid)); setMsg('Profil aus der Cloud entfernt.'); }
+    catch (e) { setMsg(e.message); }
+  };
+
+  async function toggleFriend(targetUid) {
+    const next = followingIds.includes(targetUid)
+      ? followingIds.filter(id => id !== targetUid)
+      : [...followingIds, targetUid];
+    try {
+      await setDoc(doc(db, 'profiles', user.uid), buildPayload({following: next}));
+      const target = ps.find(p => p.id === targetUid);
+      setMsg(next.includes(targetUid)
+        ? `${target ? target.name : 'Nutzer'} als Freund hinzugefügt.`
+        : `${target ? target.name : 'Nutzer'} aus deiner Freundesliste entfernt.`);
+    } catch (e) { setMsg('Freund konnte nicht gespeichert werden: ' + e.message); }
+  }
+
+  function copyInvite() {
+    const url = window.location.origin + window.location.pathname;
+    if (navigator.clipboard) navigator.clipboard.writeText(url).catch(() => {});
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2500);
+  }
+
+  async function onAvatarFile(e) {
+    const file = e.target.files[0]; if (!file) return;
+    try {
+      const dataUrl = await compressAvatar(file);
+      upd({avatar: dataUrl});
+      await setDoc(doc(db, 'profiles', user.uid), buildPayload({avatar: dataUrl}));
+      setMsg('Profilbild aktualisiert.');
+    } catch (err) { setMsg('Bild konnte nicht verarbeitet werden.'); }
+    e.target.value = '';
+  }
+
+  const setAvatarChoice = async val => {
+    upd({avatar: val});
+    try { await setDoc(doc(db, 'profiles', user.uid), buildPayload({avatar: val})); } catch (e) {}
+  };
+
+  const setTop5Slot = async (slotIdx, bookId) => {
+    const next = [...top5Ids];
+    if (!bookId) {
+      next.splice(slotIdx, 1);
+    } else {
+      const existingIdx = next.indexOf(bookId);
+      if (existingIdx >= 0) next.splice(existingIdx, 1);
+      next.splice(slotIdx, 0, bookId);
+    }
+    const trimmed = next.slice(0, 5);
+    upd({top5: trimmed});
+    try { await setDoc(doc(db, 'profiles', user.uid), buildPayload({top5Ids: trimmed})); } catch (e) {}
+  };
+
+  const conv = p => (p.books || []).map((b, idx) => ({
+    id: b.id || `${p.id}-${idx}`, title: b.t, author: b.a, cat: b.c, status: b.st,
+    rating: b.r || 0, cover: b.cov || '', kw: b.kw || [], s: b.s || [], w: b.w || []
+  }));
+
+  const others = ps.filter(p => p.id !== user.uid);
+  const myFriends = others.filter(p => followingIds.includes(p.id));
+  const fq = friendQ.trim().toLowerCase();
+  const searchResults = others.filter(p =>
+    !fq ||
+    (p.name || '').toLowerCase().includes(fq) ||
+    (p.emailLower || '').toLowerCase().includes(fq)
+  );
+  const cloudCount = mine && Array.isArray(mine.books) ? mine.books.length : 0;
+
+  return html`<div>
+    <div className="card p-5 mb-6">
+      <div className="flex flex-wrap justify-between items-start gap-3 mb-4">
+        <div className="flex items-center gap-3.5">
+          <${Avatar} src=${currentAvatar} name=${nm||user.displayName} size=${62}/>
+          <div>
+            <h3 className="serif text-xl font-semibold m-0">Dein Profil & Cloud-Sync (${cloudCount} Bücher in Cloud)</h3>
+            <p className="mut text-xs m-0 mt-0.5">${user.email}</p>
+            <div className="flex flex-wrap gap-1.5 mt-2">
+              <button type="button" className="btn" style=${{padding:'4px 9px',fontSize:12}} onClick=${()=>avFile.current.click()}><${Ic} n="cam" s=${13}/> Bild hochladen</button>
+              <input ref=${avFile} type="file" accept="image/*" hidden onChange=${onAvatarFile}/>
+              ${user.photoURL && html`<button type="button" className="btn" style=${{padding:'4px 9px',fontSize:12}} onClick=${()=>setAvatarChoice(user.photoURL)}>Google-Bild</button>`}
+            </div>
+          </div>
+        </div>
+        <button className="btn" onClick=${()=>signOut(auth)}><${Ic} n="out" s=${14}/> Abmelden</button>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-1.5 mb-4">
+        <span className="mut text-xs mr-1">Oder Avatar wählen:</span>
+        ${AVATAR_EMOJIS.map(em => html`<button type="button" key=${em} className=${'chip '+(currentAvatar===em?'k on':'')} onClick=${()=>setAvatarChoice(em)}>${em}</button>`)}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2 mb-4">
+        <input className="inp" style=${{maxWidth:220}} placeholder="Anzeigename" value=${nm} onInput=${e=>setNm(e.target.value)}/>
+        <button className="btn p" disabled=${busy} onClick=${share}>${cloudCount ? 'In Cloud speichern' : 'Profil aktivieren & teilen'}</button>
+        ${cloudCount > 0 && html`<button type="button" className="btn" onClick=${pullCloud}><${Ic} n="cloud" s=${14}/> Aus Cloud laden (${cloudCount})</button>`}
+        ${mine && html`<${Del} label="Cloud-Profil löschen" onDo=${rm}/>`}
+      </div>
+
+      <div className="pt-3" style=${{borderTop:'1px dashed var(--line)'}}>
+        <div className="flex justify-between items-center mb-2.5">
+          <span className="text-xs font-semibold uppercase tracking-wider mut">Deine Top 5 Bücher im Profil (${myTop5Books.length} / 5)</span>
+          <span className="text-xs mut">Auch in der Bibliothek über „☆ Top 5“ wählbar</span>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+          ${[0,1,2,3,4].map(slotIdx => {
+            const b = myTop5Books[slotIdx];
+            return html`<div key=${slotIdx} className="p-2 rounded-xl flex flex-col items-center text-center" style=${{background:'var(--bg)',border:'1.5px dashed var(--line)'}}>
+              <span className="text-xs font-bold mb-1" style=${{color:'var(--acc)'}}>#${slotIdx+1}</span>
+              ${b ? html`
+                <${BookCover} src=${b.cover} title=${b.title} author=${b.author} cat=${b.cat} w=${56} h=${84}/>
+                <div className="serif text-xs font-semibold mt-1.5 line-clamp-1 w-full">${b.title}</div>
+                <button type="button" className="mut text-xs mt-1 hover:underline bg-transparent border-0 cursor-pointer" onClick=${()=>setTop5Slot(slotIdx, '')}>Entfernen</button>
+              ` : html`
+                <div className="flex items-center justify-center mut text-xs" style=${{width:56,height:84,border:'1.5px dashed var(--line)',borderRadius:6}}>Leer</div>
+                <select className="inp mt-1.5 text-xs" style=${{padding:'3px 4px',fontSize:11}} value="" onChange=${e=>setTop5Slot(slotIdx, e.target.value)}>
+                  <option value="">+ Buch</option>
+                  ${d.books.filter(x => !top5Ids.includes(x.id)).map(x => html`<option key=${x.id} value=${x.id}>${x.title}</option>`)}
+                </select>
+              `}
+            </div>`;
+          })}
+        </div>
+      </div>
+
+      ${mine && html`<label className="flex items-center gap-2 text-xs mut mt-3 cursor-pointer">
+        <input type="checkbox" checked=${autoSync} onChange=${e=>setAutoSync(e.target.checked)}/>
+        Änderungen automatisch auf meinem Google-Konto speichern
+      </label>`}
+      ${msg && html`<p className="text-sm good mb-0 mt-2">${msg}</p>`}
+    </div>
+
+    <div className="card p-5 mb-6">
+      <div className="flex flex-wrap justify-between items-center gap-2 mb-3">
+        <div className="flex items-center gap-2">
+          <${Ic} n="users" s=${18}/>
+          <h3 className="serif text-lg font-semibold m-0">Freunde suchen & verwalten</h3>
+        </div>
+        <button type="button" className="btn" style=${{padding:'5px 10px',fontSize:12}} onClick=${copyInvite}>
+          <${Ic} n=${copied?'check':'copy'} s=${13}/> ${copied ? 'Einladungslink kopiert!' : 'Einladungslink kopieren'}
+        </button>
+      </div>
+
+      <div className="relative mb-3">
+        <span className="mut absolute" style=${{left:10,top:9}}><${Ic} n="search" s=${15}/></span>
+        <input className="inp" style=${{paddingLeft:32}} placeholder="Freunde suchen nach Name oder E-Mail …" value=${friendQ} onInput=${e=>setFriendQ(e.target.value)}/>
+      </div>
+
+      ${!others.length ? html`
+        <p className="mut text-sm m-0">Außer dir hat sich noch niemand angemeldet. Klicke oben auf <b>„Einladungslink kopieren“</b> und schicke den Link an Freunde — sobald sie sich einmal mit Google anmelden, erscheinen sie hier sofort in der Suche.</p>
+      ` : html`
+        <div className="grid gap-2 max-h-64 overflow-y-auto pr-1">
+          ${searchResults.map(p => {
+            const bs = conv(p), pe = persona(bs), isFriend = followingIds.includes(p.id);
+            return html`<div key=${p.id} className="flex items-center justify-between gap-3 p-2.5 rounded-xl" style=${{background:'var(--bg)',border:'1.5px solid var(--line)'}}>
+              <div className="flex items-center gap-2.5 min-w-0">
+                <${Avatar} src=${p.avatar || pe.emoji} name=${p.name} size=${38}/>
+                <div className="min-w-0">
+                  <div className="font-semibold text-sm truncate">${p.name}</div>
+                  <div className="mut text-xs truncate">${pe.emoji} ${pe.name} · ${bs.length} Bücher</div>
+                </div>
+              </div>
+              <button type="button" className=${'btn '+(isFriend?'g':'p')} style=${{padding:'5px 11px',fontSize:12,flexShrink:0}} onClick=${()=>toggleFriend(p.id)}>
+                <${Ic} n=${isFriend?'check':'plus'} s=${13}/> ${isFriend ? 'Befreundet' : 'Hinzufügen'}
+              </button>
+            </div>`;
+          })}
+          ${!searchResults.length && html`<p className="mut text-sm m-0">Kein Nutzer für „${friendQ}“ gefunden.</p>`}
+        </div>
+      `}
+
+      ${myFriends.length > 0 && html`<div className="mt-3 pt-3" style=${{borderTop:'1px dashed var(--line)'}}>
+        <div className="text-xs font-semibold uppercase tracking-wider mut mb-2">Deine Freunde (${myFriends.length})</div>
+        <div className="flex flex-wrap gap-2">
+          ${myFriends.map(f => html`<span key=${f.id} className="kw-pill inline-flex items-center gap-1.5">
+            <${Avatar} src=${f.avatar} name=${f.name} size=${18}/>
+            <span>${f.name}</span>
+            <button type="button" className="mut hover:text-red-500 bg-transparent border-0 cursor-pointer p-0 ml-1" title="Entfernen" onClick=${()=>toggleFriend(f.id)}>×</button>
+          </span>`)}
+        </div>
+      </div>`}
+    </div>
+
+    <div className="mt-10 pt-5 flex flex-wrap items-center gap-3 text-sm mut" style=${{borderTop:'2px dashed var(--line)'}}>
+      <${Del} label="Alle Daten löschen" onDo=${onWipe}/>
+      <span>Entfernt lokale Bücher, Tags, Empfehlungen und dein Cloud-Profil.</span>
+    </div>
+  </div>`;
+}
+
 function App() {
   const [d, setD] = useState(() => {
     const saved = load();
@@ -1263,6 +1868,11 @@ function App() {
   const [msg, setMsg] = useState('');
   const [user, setUser] = useState(null);
   const [cloudLoaded, setCloudLoaded] = useState(false);
+  const [autoSync, setAutoSync] = useState(true);
+  const [ps, setPs] = useState([]);
+  const [comments, setComments] = useState([]);
+  const [recsInbox, setRecsInbox] = useState([]);
+  const [recBook, setRecBook] = useState(null);
 
   useEffect(() => save(d), [d]);
 
@@ -1360,9 +1970,57 @@ function App() {
     });
   }, []);
 
-  const upd = p => setD(x => ({...x, ...p}));
+  useEffect(() => {
+    if (!db || !user) { setPs([]); setComments([]); setRecsInbox([]); return; }
+    const unsubP = onSnapshot(collection(db, 'profiles'), snap => {
+      setPs(snap.docs.map(z => ({id: z.id, ...z.data()})));
+    }, () => {});
+    const unsubC = onSnapshot(collection(db, 'comments'), snap => {
+      setComments(snap.docs.map(z => ({id: z.id, ...z.data()})));
+    }, () => {});
+    const unsubR = onSnapshot(collection(db, 'recommendations'), snap => {
+      const list = snap.docs
+        .map(z => ({id: z.id, ...z.data()}))
+        .filter(r => r.toUid === user.uid && !r.dismissed)
+        .sort((a, b) => (b.at || 0) - (a.at || 0));
+      setRecsInbox(list);
+    }, () => {});
+    return () => { unsubP(); unsubC(); unsubR(); };
+  }, [user]);
 
+  const mine = user && ps.find(p => p.id === user.uid);
+  const onlySample = d.books.length > 0 && d.books.every(b => b.sample);
+
+  useEffect(() => {
+    if (!db || !user || !mine || !autoSync || !cloudLoaded || onlySample) return;
+    const t = setTimeout(() => {
+      const resolvedTop5 = (d.top5 || [])
+        .map(id => d.books.find(b => b.id === id))
+        .filter(Boolean)
+        .slice(0, 5)
+        .map(b => ({id: b.id, t: b.title, a: b.author, c: b.cat, r: b.rating || 0, cov: b.cover || ''}));
+      setDoc(doc(db, 'profiles', user.uid), {
+        name: mine.name || user.displayName || 'Leseratte',
+        emailLower: (user.email || '').toLowerCase(),
+        avatar: d.avatar || mine.avatar || user.photoURL || '📚',
+        at: Date.now(),
+        liked: mine.liked || [],
+        following: mine.following || [],
+        top5: resolvedTop5,
+        books: d.books.slice(0, 300).map(b => ({
+          id: b.id, t: b.title, a: b.author, c: b.cat, st: b.status, r: b.rating || 0,
+          cov: b.cover || '', kw: (b.kw || []).slice(0, 5), s: b.s || [], w: b.w || [],
+          f: (b.fazit || '').slice(0, 400), cm: (b.comment || '').slice(0, 500), at: b.updatedAt || Date.now()
+        }))
+      }).catch(() => {});
+    }, 900);
+    return () => clearTimeout(t);
+  }, [d.books, d.top5, d.avatar, autoSync, cloudLoaded]);
+
+  const upd = p => setD(x => ({...x, ...p}));
   const hasSample = d.books.some(b => b.sample);
+  const followingIds = (mine && Array.isArray(mine.following)) ? mine.following : [];
+
   const wipe = async () => {
     try { localStorage.removeItem(KEY); } catch(e) {}
     setD({books:[], top5:[], avatar:'📚', cs:[], cw:[], ckw:[], recs:null});
@@ -1375,10 +2033,39 @@ function App() {
       <h1 className="text-5xl font-semibold m-0 flex items-end" style=${{letterSpacing:'-.02em'}}>Lese-<em>DNA</em><span className="logo"><i/><i/><i/></span></h1>
       <p className="mut text-sm m-0 mt-1">Dein Leseprofil, deine Muster, deine nächsten Bücher.</p>
     </header>
-    ${(hasSample||msg) && html`<div className="flex flex-wrap items-center gap-3 mt-4 text-sm mut">${hasSample && html`<span>Beispieldaten aktiv.</span>`}${hasSample && html`<${Del} label="Beispieldaten löschen" onDo=${()=>upd({books:d.books.filter(b=>!b.sample), top5:[], recs:null})}/>`}${msg && html`<span>${msg}</span>`}</div>`}
-    <nav className="flex flex-wrap gap-y-2 mt-6 mb-7" style=${{borderBottom:'1px solid var(--line)'}}>${[['lib','Bibliothek'],['lab','Empfehlungs-Labor'],['dna','Lese-DNA'],['fr','Freunde']].map(([k,l]) => html`<button key=${k} className=${'tab '+(tab===k?'on':'')} onClick=${()=>setTab(k)}>${l}</button>`)}</nav>
-    ${tab==='lib' ? html`<${Library} d=${d} upd=${upd}/>` : tab==='lab' ? html`<${Lab} d=${d} upd=${upd}/>` : tab==='dna' ? html`<${Dna} d=${d}/>` : html`<${Friends} d=${d} upd=${upd} user=${user} cloudLoaded=${cloudLoaded} restoreFromCloud=${data=>restoreFromCloud(data, user && user.uid)}/>`}
-    <div className="mt-14 pt-5 flex flex-wrap items-center gap-3 text-sm mut" style=${{borderTop:'2px dashed var(--line)'}}><${Del} label="Alle Daten löschen" onDo=${wipe}/><span>Entfernt Bücher, Tags, Empfehlungen und ein geteiltes Profil.</span></div>
+    ${(hasSample||msg) && html`<div className="flex flex-wrap items-center gap-3 mt-4 text-sm mut">
+      ${hasSample && html`<span>Beispieldaten aktiv.</span>`}
+      ${hasSample && html`<${Del} label="Beispieldaten löschen" onDo=${()=>upd({books:d.books.filter(b=>!b.sample), top5:[], recs:null})}/>`}
+      ${msg && html`<span>${msg}</span>`}
+    </div>`}
+
+    <nav className="flex flex-wrap gap-y-2 mt-6 mb-7" style=${{borderBottom:'1px solid var(--line)'}}>
+      ${[
+        ['lib', 'Bibliothek', 0],
+        ['lab', 'Empfehlungs-Labor', 0],
+        ['dna', 'Lese-DNA', 0],
+        ['fr', 'Freunde', recsInbox.length],
+        ['prof', 'Profil', 0]
+      ].map(([k, l, badge]) => html`<button key=${k} className=${'tab '+(tab===k?'on':'')} onClick=${()=>setTab(k)}>
+        <span>${l}</span>
+        ${badge > 0 && html`<span className="badge-dot">${badge}</span>`}
+      </button>`)}
+    </nav>
+
+    ${tab === 'lib' ? html`<${Library} d=${d} upd=${upd} onRecommendBook=${b=>setRecBook(b)} onNotify=${m=>setMsg(m)}/>`
+      : tab === 'lab' ? html`<${Lab} d=${d} upd=${upd}/>`
+      : tab === 'dna' ? html`<${Dna} d=${d}/>`
+      : tab === 'fr' ? html`<${FriendsFeed} d=${d} upd=${upd} user=${user} ps=${ps} comments=${comments} incomingRecs=${recsInbox} onRecommendBook=${b=>setRecBook(b)} onSwitchToProfile=${()=>setTab('prof')}/>`
+      : html`<${Profile} d=${d} upd=${upd} user=${user} ps=${ps} autoSync=${autoSync} setAutoSync=${setAutoSync} restoreFromCloud=${data=>restoreFromCloud(data, user && user.uid)} onWipe=${wipe}/>`}
+
+    ${recBook && html`<${RecommendModal}
+      book=${recBook}
+      user=${user}
+      ps=${ps}
+      followingIds=${followingIds}
+      onClose=${()=>setRecBook(null)}
+      onSent=${name => { setRecBook(null); setMsg(`Buchempfehlung an ${name} gesendet!`); }}
+    />`}
   </div>`;
 }
 
