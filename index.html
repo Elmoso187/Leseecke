@@ -1,0 +1,1188 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lese-DNA</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,400;0,600;1,400;1,600&family=Bricolage+Grotesque:wght@400;500;700&display=swap">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.umd.js"></script>
+<style>
+:root{--bg:#f4ecd8;--card:#fffaf0;--fg:#22223b;--mut:#6d6a7c;--line:#d9ceb2;--acc:#d1431f;--accfg:#fffaf0;--good:#2f7d6d;--bad:#c2410c;--star:#f0a202;--kw:#3d5a80;--ink:#22223b;--sh:#22223b;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1a1a2e;--card:#242440;--fg:#f4ecd8;--mut:#a5a3b8;--line:#35355a;--acc:#ff7a52;--accfg:#1a1a2e;--good:#6fd1b9;--bad:#ff9a6e;--star:#ffc23d;--kw:#8ab4f8;--ink:#f4ecd8;--sh:#0b0b17;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#1a1a2e;--card:#242440;--fg:#f4ecd8;--mut:#a5a3b8;--line:#35355a;--acc:#ff7a52;--accfg:#1a1a2e;--good:#6fd1b9;--bad:#ff9a6e;--star:#ffc23d;--kw:#8ab4f8;--ink:#f4ecd8;--sh:#0b0b17;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{background:var(--bg);color:var(--fg);font-family:'Bricolage Grotesque',system-ui,sans-serif;margin:0;-webkit-font-smoothing:antialiased;background-image:radial-gradient(var(--line) 1.3px,transparent 1.3px);background-size:24px 24px}
+.serif,h1,h3{font-family:Fraunces,Georgia,serif}
+h1 em{font-style:italic;color:var(--acc)}
+.mut{color:var(--mut)}.good{color:var(--good)}.bad{color:var(--bad)}.kwc{color:var(--kw)}
+.card{background:var(--card);border:2px solid var(--ink);border-radius:14px;box-shadow:4px 4px 0 var(--sh);animation:rise .5s cubic-bezier(.2,.8,.2,1) both;transition:transform .25s cubic-bezier(.34,1.56,.64,1),box-shadow .25s}
+.card:nth-child(2){animation-delay:.06s}.card:nth-child(3){animation-delay:.12s}.card:nth-child(4){animation-delay:.18s}.card:nth-child(n+5){animation-delay:.24s}
+.card:hover{transform:translate(-2px,-2px) rotate(-.3deg);box-shadow:7px 7px 0 var(--sh)}
+.book{border-left:14px solid var(--c,var(--acc))}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border:2px solid var(--ink);border-radius:10px;font-size:13px;font-weight:500;background:var(--card);color:var(--fg);cursor:pointer;box-shadow:2px 2px 0 var(--sh);transition:transform .12s,box-shadow .12s}
+.btn:hover{transform:translate(-1px,-1px);box-shadow:3px 3px 0 var(--sh);border-color:var(--ink)}
+.btn:active{transform:translate(2px,2px) scale(.96);box-shadow:0 0 0 var(--sh)}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:2px 2px 0 var(--sh)}
+.btn.p{background:var(--acc);color:var(--accfg);border-color:var(--ink)}
+.inp{width:100%;padding:8px 10px;border:2px solid var(--ink);border-radius:10px;background:var(--card);color:var(--fg);font-size:14px;font-family:inherit}
+.inp:focus{outline:none;border-color:var(--ink);box-shadow:3px 3px 0 var(--acc)}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border:1.5px solid var(--ink);border-radius:99px;font-size:12px;cursor:pointer;background:transparent;color:var(--fg);transition:transform .15s cubic-bezier(.34,1.56,.64,1)}
+.chip:hover{transform:rotate(-3deg) scale(1.06)}.chip:active{transform:scale(.88)}
+.chip.on{animation:pop .38s}
+.chip.s.on{background:var(--good);color:var(--accfg);border-color:var(--ink)}
+.chip.w.on{background:var(--bad);color:var(--accfg);border-color:var(--ink)}
+.chip.k.on{background:var(--kw);color:var(--accfg);border-color:var(--ink)}
+.chip.top.on{background:var(--star);color:#1a1a2e;border-color:var(--ink);font-weight:700}
+.tag{font-size:11.5px;padding:1px 8px;border-radius:99px;border:1.5px solid currentColor;background:var(--card);font-weight:500}
+.tag:nth-child(odd){transform:rotate(-1.2deg)}.tag:nth-child(even){transform:rotate(1deg)}
+.kw-pill{font-size:11.5px;padding:2px 9px;border-radius:6px;background:var(--bg);border:1.5px solid var(--ink);color:var(--fg);font-weight:500}
+nav{border-bottom:2px dashed var(--line)!important;padding-bottom:10px}
+.tab{border:2px solid transparent;border-radius:99px;padding:6px 14px;margin-right:8px;font-size:14px;font-weight:500;color:var(--mut);background:none;cursor:pointer;transition:transform .2s cubic-bezier(.34,1.56,.64,1)}
+.tab:hover{transform:rotate(-2deg)}
+.tab.on{background:var(--ink);color:var(--bg);box-shadow:3px 3px 0 var(--acc);transform:rotate(-1.5deg);animation:pop .4s}
+.st-wrap{position:relative;display:inline-flex;align-items:center;justify-content:center;transition:transform .25s cubic-bezier(.34,1.56,.64,1)}
+.st-wrap.edit:hover{transform:scale(1.2) rotate(-8deg)}
+.bar{height:12px;border-radius:99px;border:2px solid var(--ink);background:var(--card);overflow:hidden}
+.bar>i{display:block;height:100%;border-radius:99px;transform-origin:left;animation:grow .9s cubic-bezier(.2,.8,.2,1) both}
+label.l{display:block;font-size:12px;color:var(--mut);margin:12px 0 4px}
+.logo{display:inline-flex;align-items:flex-end;gap:3px;margin-left:12px;height:34px}
+.logo i{width:9px;border-radius:2px;border:2px solid var(--ink);transform-origin:bottom;transition:transform .3s cubic-bezier(.34,1.56,.64,1)}
+.logo i:nth-child(1){height:26px;background:#d1431f}.logo i:nth-child(2){height:34px;background:#f0a202}.logo i:nth-child(3){height:22px;background:#2f7d6d;transform:rotate(14deg)}
+.logo:hover i:nth-child(1){transform:rotate(-12deg)}.logo:hover i:nth-child(2){transform:translateY(-5px)}.logo:hover i:nth-child(3){transform:rotate(30deg)}
+.quote-box{border-left:3px solid var(--acc);padding-left:12px;margin-top:10px}
+.note-box{background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:9px 12px;margin-top:10px}
+.cover-box{flex-shrink:0;border:2px solid var(--ink);border-radius:8px;overflow:hidden;box-shadow:2px 2px 0 var(--sh);background:var(--bg);display:flex;flex-direction:column;justify-content:space-between;position:relative}
+.cover-pick{border:2px solid var(--line);border-radius:8px;overflow:hidden;cursor:pointer;transition:transform .15s,border-color .15s;background:var(--bg)}
+.cover-pick:hover{transform:translateY(-2px);border-color:var(--ink)}
+.cover-pick.sel{border-color:var(--acc);box-shadow:3px 3px 0 var(--acc)}
+.avatar{border:2px solid var(--ink);border-radius:999px;object-fit:cover;box-shadow:2px 2px 0 var(--sh);background:var(--bg);flex-shrink:0;display:inline-flex;align-items:center;justify-content:center}
+.pf{position:fixed;width:8px;height:8px;border-radius:2px;pointer-events:none;z-index:99;animation:fly .6s ease-out forwards}
+@keyframes fly{to{transform:translate(var(--x),var(--y)) rotate(200deg) scale(.2);opacity:0}}
+@keyframes rise{from{opacity:0;transform:translateY(14px) rotate(.6deg)}}
+@keyframes pop{40%{transform:scale(1.18) rotate(-4deg)}}
+@keyframes grow{from{transform:scaleX(0)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.pf{display:none}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+import { getFirestore, collection, doc, setDoc, addDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+// =========================================================================
+// HIER DEINE FIREBASE-KONFIGURATION EINTRAGEN (aus Firebase Console)
+// =========================================================================
+const FIREBASE_CONFIG = {
+  apiKey: "DEIN_API_KEY",
+  authDomain: "DEIN_PROJEKT.firebaseapp.com",
+  projectId: "DEIN_PROJEKT",
+  storageBucket: "DEIN_PROJEKT.firebasestorage.app",
+  messagingSenderId: "DEINE_SENDER_ID",
+  appId: "DEINE_APP_ID"
+};
+
+const isFirebaseConfigured = FIREBASE_CONFIG.apiKey && !FIREBASE_CONFIG.apiKey.startsWith("DEIN_");
+let auth = null, db = null, provider = null;
+if (isFirebaseConfigured) {
+  const fbApp = initializeApp(FIREBASE_CONFIG);
+  auth = getAuth(fbApp);
+  db = getFirestore(fbApp);
+  provider = new GoogleAuthProvider();
+}
+
+const { useState, useEffect, useRef } = React;
+const html = htm.bind(React.createElement);
+
+const ST = ['Präzise Argumentation','Hohe Informationsdichte','Starker Perspektivwechsel','Empirisch fundiert','Brillanter Stil','Zeitlos'];
+const WT = ['Zu langatmig','Wenig Tiefgang','Einseitig','Schwach belegt','Redundant'];
+const DEFAULT_KW = ['Stoizismus','Verhaltensökonomie','Heuristiken','Kapitalismus','Kognitionspsychologie','Wirtschaftspolitik','Systemkritik','Ethik','Empirie','Klassiker'];
+const CATS = ['Philosophie','Ökonomie','Sachbuch','Wissenschaft','Belletristik'];
+const STAT = ['Gelesen','Lese ich','Merkliste'];
+const AVATAR_EMOJIS = ['📚','🦉','🦊','🐿️','🦦','🦚','🐢','🦡','🧐','☕'];
+const KEY = 'lese-dna:v1';
+const uid = () => Math.random().toString(36).slice(2, 9);
+
+const fmtNum = (n, dec = 1) => Number(n).toFixed(dec).replace('.', ',');
+const fmtRating = r => !r ? '' : (r % 1 === 0 ? `${r},0` : fmtNum(r, 1));
+
+const SAMPLE = [
+  {
+    title:'Schnelles Denken, langsames Denken', author:'Daniel Kahneman', cat:'Wissenschaft', status:'Gelesen', rating:4.5,
+    cover:'https://covers.openlibrary.org/b/isbn/9780374533557-M.jpg',
+    kw:['Kognitionspsychologie','Heuristiken','Verhaltensökonomie','Entscheidungstheorie','System 1 & 2'],
+    s:['Empirisch fundiert','Starker Perspektivwechsel','Hohe Informationsdichte'], w:['Zu langatmig'],
+    fazit:'Zeigt anhand sauberer Experimente, wie systematisch Intuition irrt. Ein Buch, das die eigene Denkweise dauerhaft verändert.',
+    comment:'Besonders das Kapitel über den Ankereffekt und Verlustaversion ist mir beim Lesen im Alltag sofort aufgefallen.',
+    updatedAt:Date.now()-3600000*2
+  },
+  {
+    title:'Meditationen', author:'Marc Aurel', cat:'Philosophie', status:'Gelesen', rating:4,
+    cover:'https://covers.openlibrary.org/b/isbn/9780812968255-M.jpg',
+    kw:['Stoizismus','Lebenskunst','Selbstführung','Antike','Gelassenheit'],
+    s:['Zeitlos','Präzise Argumentation'], w:['Redundant'],
+    fazit:'Knappe, praktische Selbstgespräche mit überraschender Aktualität, aber die Gedanken wiederholen sich stark.',
+    comment:'Perfekt für 10 Minuten morgens beim Kaffee, man sollte es aber nicht wie einen Roman am Stück durchlesen.',
+    updatedAt:Date.now()-3600000*26
+  },
+  {
+    title:'Eine kurze Geschichte der Menschheit', author:'Yuval Noah Harari', cat:'Sachbuch', status:'Gelesen', rating:3.5,
+    cover:'https://covers.openlibrary.org/b/isbn/9780062316097-M.jpg',
+    kw:['Menschheitsgeschichte','Kognitive Revolution','Big History','Gesellschaft'],
+    s:['Brillanter Stil','Starker Perspektivwechsel'], w:['Einseitig','Schwach belegt'],
+    fazit:'Mitreißend erzählt, doch viele steile Thesen werden kaum belegt und wirken zugespitzt.',
+    comment:'Super Einstieg in große historische Bögen, auch wenn man manche Zuspitzungen kritisch gegenlesen muss.',
+    updatedAt:Date.now()-3600000*72
+  },
+  {
+    title:'Das Kapital im 21. Jahrhundert', author:'Thomas Piketty', cat:'Ökonomie', status:'Gelesen', rating:2.5,
+    cover:'https://covers.openlibrary.org/b/isbn/9780674430006-M.jpg',
+    kw:['Ungleichheit','Vermögensverteilung','Makroökonomie','Kapitalismus','Wirtschaftsgeschichte'],
+    s:['Empirisch fundiert'], w:['Zu langatmig','Redundant'],
+    fazit:'Beeindruckende Datenbasis, aber auf über 800 Seiten wird dieselbe Kernaussage immer wieder neu aufgerollt.',
+    comment:'Die Kernformel r > g hätte als kompaktes 250-Seiten-Buch deutlich mehr Wucht gehabt.',
+    updatedAt:Date.now()-3600000*140
+  }
+].map(b => ({...b, id: uid(), sample: true}));
+
+const load = () => { try { const r = localStorage.getItem(KEY); if (r) return JSON.parse(r); } catch(e) {} return null; };
+const save = d => { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch(e) {} };
+
+const P = {
+  star:'M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.9L12 17.8 5.8 21.1 7 14.2 2 9.3l6.9-1z',
+  plus:'M5 12h14M12 5v14',
+  x:'M18 6 6 18M6 6l12 12',
+  trash:'M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2',
+  dl:'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3',
+  ul:'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12',
+  sp:'M12 3l1.9 5.8L20 10.7l-6.1 1.9L12 18.5l-1.9-5.9L4 10.7l6.1-1.9z',
+  pen:'M17 3a2.8 2.8 0 0 1 4 4L7.5 20.5 2 22l1.5-5.5z',
+  search:'M21 21l-4.3-4.3M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z',
+  user:'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
+  out:'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',
+  heart:'M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z',
+  chat:'M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z',
+  img:'M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zM8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM21 15l-5-5L5 21',
+  cam:'M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z'
+};
+
+const Ic = ({n, s=16, fill}) => html`<svg width=${s} height=${s} viewBox="0 0 24 24" fill=${fill?'currentColor':'none'} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d=${P[n]}/></svg>`;
+
+const SPINE = ['#d1431f','#f0a202','#2f7d6d','#3d5a80','#c9748f','#8a6f3d'];
+const catCol = c => { const i = CATS.indexOf(c||'Sachbuch'); return SPINE[i>=0 ? i : [...(c||'Sachbuch')].reduce((a,ch)=>a+ch.charCodeAt(0),0)%6]; };
+const avg = a => a.length ? a.reduce((x,y)=>x+y,0)/a.length : 0;
+const countTags = (bs, k) => { const m={}; bs.forEach(b=>(b[k]||[]).forEach(t=>m[t]=(m[t]||0)+1)); return Object.entries(m).sort((a,b)=>b[1]-a[1]); };
+
+// Buchcover-Komponente mit automatischem Fallback auf Hardcover-Design
+function BookCover({src, title, author, cat, w=62, h=92}) {
+  const [broken, setBroken] = useState(false);
+  useEffect(() => { setBroken(false); }, [src]);
+  const col = catCol(cat);
+  if (src && !broken) {
+    return html`<div className="cover-box" style=${{width:w, height:h}}>
+      <img src=${src} alt=${title||''} onError=${()=>setBroken(true)} style=${{width:'100%',height:'100%',objectFit:'cover',display:'block'}}/>
+    </div>`;
+  }
+  return html`<div className="cover-box p-1.5" style=${{width:w, height:h, borderLeft:`6px solid ${col}`}}>
+    <div className="serif font-semibold leading-tight" style=${{fontSize: w<55 ? 9 : 10.5, overflow:'hidden', display:'-webkit-box', WebkitLineClamp:3, WebkitBoxOrient:'vertical'}}>${title || 'Buch'}</div>
+    <div className="mut leading-tight truncate" style=${{fontSize: w<55 ? 8 : 9}}>${author || ''}</div>
+  </div>`;
+}
+
+// Profilbild-Komponente (unterstützt Bild-URL/DataURL, Emoji oder Initialen)
+function Avatar({src, name, size=40}) {
+  const [broken, setBroken] = useState(false);
+  useEffect(() => { setBroken(false); }, [src]);
+  const isImage = src && (src.startsWith('data:') || src.startsWith('http://') || src.startsWith('https://')) && !broken;
+  if (isImage) {
+    return html`<img src=${src} alt=${name||'Profil'} onError=${()=>setBroken(true)} className="avatar" style=${{width:size, height:size}}/>`;
+  }
+  const label = src && !src.startsWith('http') ? src : ((name || '?').trim()[0] || '?').toUpperCase();
+  return html`<span className="avatar font-bold" style=${{width:size, height:size, fontSize: size * 0.46}}>${label}</span>`;
+}
+
+// Bild-Upload auf 160x160 JPEG komprimieren für schnellen Sync ohne extra Storage-Server
+function compressAvatar(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = ev => {
+      const img = new Image();
+      img.onload = () => {
+        const size = 160;
+        const canvas = document.createElement('canvas');
+        canvas.width = size; canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        const minSide = Math.min(img.width, img.height);
+        const sx = (img.width - minSide) / 2;
+        const sy = (img.height - minSide) / 2;
+        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+        resolve(canvas.toDataURL('image/jpeg', 0.82));
+      };
+      img.onerror = reject;
+      img.src = ev.target.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+// Kostenlose Cover-Suche über Open Library & Google Books
+async function searchBookCovers(title, author) {
+  const qTitle = (title || '').trim();
+  const qAuthor = (author || '').trim();
+  if (!qTitle) return [];
+  const results = [];
+  const seen = new Set();
+
+  const pushUrl = (url, label) => {
+    if (!url) return;
+    const clean = url.replace(/^http:\/\//i, 'https://');
+    if (seen.has(clean)) return;
+    seen.add(clean);
+    results.push({url: clean, label});
+  };
+
+  const gbQuery = encodeURIComponent(`${qTitle} ${qAuthor}`.trim());
+  const olParams = new URLSearchParams({title: qTitle, limit: '6'});
+  if (qAuthor) olParams.set('author', qAuthor);
+
+  const [gbRes, olRes] = await Promise.allSettled([
+    fetch(`https://www.googleapis.com/books/v1/volumes?q=${gbQuery}&maxResults=6`).then(r => r.json()),
+    fetch(`https://openlibrary.org/search.json?${olParams.toString()}`).then(r => r.json())
+  ]);
+
+  if (gbRes.status === 'fulfilled' && Array.isArray(gbRes.value.items)) {
+    for (const item of gbRes.value.items) {
+      const info = item.volumeInfo || {};
+      const thumb = info.imageLinks && (info.imageLinks.thumbnail || info.imageLinks.smallThumbnail);
+      if (thumb) pushUrl(thumb.replace('&edge=curl', ''), info.title || qTitle);
+    }
+  }
+
+  if (olRes.status === 'fulfilled' && Array.isArray(olRes.value.docs)) {
+    for (const doc of olRes.value.docs) {
+      if (doc.cover_i) {
+        pushUrl(`https://covers.openlibrary.org/b/id/${doc.cover_i}-M.jpg`, doc.title || qTitle);
+      } else if (Array.isArray(doc.isbn) && doc.isbn[0]) {
+        pushUrl(`https://covers.openlibrary.org/b/isbn/${doc.isbn[0]}-M.jpg`, doc.title || qTitle);
+      }
+    }
+  }
+
+  return results.slice(0, 6);
+}
+
+// Komma-Sterne (0,5-Schritte: Klick auf linke Sternhälfte = x,5 | rechte Sternhälfte = x,0)
+function Stars({v=0, on, s=17, showNum=false}) {
+  const baseId = useRef('st-' + uid()).current;
+  const pick = val => { if (!on) return; on(v === val ? 0 : val); };
+  return html`<span className="inline-flex items-center gap-0.5" style=${{color:'var(--star)'}}>
+    ${[1,2,3,4,5].map(i => {
+      const full = v >= i;
+      const half = !full && v >= i - 0.5;
+      const clipId = `${baseId}-${i}`;
+      return html`<span key=${i} className=${'st-wrap '+(on?'edit':'')} style=${{width:s,height:s}}>
+        <svg width=${s} height=${s} viewBox="0 0 24 24" strokeLinecap="round" strokeLinejoin="round">
+          ${half && html`<defs><clipPath id=${clipId}><rect x="0" y="0" width="12" height="24"/></clipPath></defs>`}
+          <path d=${P.star} fill=${full?'currentColor':'none'} stroke=${full||half?'currentColor':'var(--line)'} strokeWidth="1.8"/>
+          ${half && html`<path d=${P.star} fill="currentColor" stroke="currentColor" strokeWidth="1.8" clipPath=${`url(#${clipId})`}/>`}
+        </svg>
+        ${on && html`
+          <button type="button" aria-label=${`${i-0.5} Sterne`} onClick=${()=>pick(i-0.5)} style=${{position:'absolute',left:0,top:0,width:'50%',height:'100%',background:'none',border:0,padding:0,cursor:'pointer'}}/>
+          <button type="button" aria-label=${`${i} Sterne`} onClick=${()=>pick(i)} style=${{position:'absolute',right:0,top:0,width:'50%',height:'100%',background:'none',border:0,padding:0,cursor:'pointer'}}/>
+        `}
+      </span>`;
+    })}
+    ${showNum && v > 0 && html`<span className="text-xs font-bold ml-1" style=${{color:'var(--fg)'}}>${fmtRating(v)}</span>`}
+  </span>`;
+}
+
+function timeAgo(ts) {
+  if (!ts) return 'kürzlich';
+  const diff = Math.max(1, Math.floor((Date.now() - ts) / 60000));
+  if (diff < 60) return `vor ${diff} Min.`;
+  const h = Math.floor(diff / 60);
+  if (h < 24) return `vor ${h} Std.`;
+  const days = Math.floor(h / 24);
+  if (days === 1) return 'Gestern';
+  if (days < 7) return `vor ${days} Tagen`;
+  return new Date(ts).toLocaleDateString('de-DE', {day:'2-digit', month:'2-digit', year:'2-digit'});
+}
+
+function Del({onDo, label, small}) {
+  const [a, setA] = useState(false);
+  const go = () => { if (a) { setA(false); onDo(); } else { setA(true); setTimeout(()=>setA(false), 3000); } };
+  return html`<button className="btn" style=${small?{padding:'3px 7px'}:{}} aria-label=${label||'Löschen'} onClick=${go}>${a ? html`<span className="bad font-semibold">Wirklich löschen?</span>` : html`<${Ic} n="trash" s=${small?13:14}/>${label?' '+label:''}`}</button>`;
+}
+
+function Form({init, d, addTag, onSave, onCancel}) {
+  const [f, setF] = useState({kw: [], cover: '', comment: '', ...init});
+  const [ns, setNs] = useState('');
+  const [nw, setNw] = useState('');
+  const [nkw, setNkw] = useState('');
+  const [covers, setCovers] = useState([]);
+  const [loadingCov, setLoadingCov] = useState(false);
+  const set = (k, v) => setF(x => ({...x, [k]: v}));
+  const tog = (k, t) => set(k, (f[k]||[]).includes(t) ? f[k].filter(y=>y!==t) : [...(f[k]||[]), t]);
+  const add = (k, v, clr) => { const t = v.trim(); if (!t) return; addTag(k, t); if (!(f[k]||[]).includes(t)) set(k, [...(f[k]||[]), t]); clr(''); };
+
+  const fetchCovers = async () => {
+    if (!f.title.trim()) return;
+    setLoadingCov(true);
+    try {
+      const list = await searchBookCovers(f.title, f.author);
+      setCovers(list);
+      if (!f.cover && list.length) set('cover', list[0].url);
+    } catch (e) {}
+    setLoadingCov(false);
+  };
+
+  // Automatische Cover-Suche beim Tippen von Titel/Autor
+  useEffect(() => {
+    if (f.title.trim().length < 3) return;
+    const t = setTimeout(() => { fetchCovers(); }, 750);
+    return () => clearTimeout(t);
+  }, [f.title, f.author]);
+
+  const addKeywords = raw => {
+    const parts = raw.split(',').map(x => x.trim().replace(/^#/, '')).filter(Boolean);
+    if (!parts.length) return;
+    let next = [...(f.kw || [])];
+    for (const p of parts) {
+      if (next.length >= 5) break;
+      if (!next.some(x => x.toLowerCase() === p.toLowerCase())) {
+        next.push(p);
+        addTag('kw', p);
+      }
+    }
+    set('kw', next);
+    setNkw('');
+  };
+
+  const cats = [...new Set([...CATS, ...d.books.map(b=>b.cat)])];
+  const kwPool = [...new Set([...DEFAULT_KW, ...(d.ckw||[]), ...d.books.flatMap(b=>b.kw||[])])];
+
+  return html`<div className="card p-5 mb-6">
+    <div className="flex gap-4 items-start">
+      <div className="hidden sm:block pt-5">
+        <${BookCover} src=${f.cover} title=${f.title} author=${f.author} cat=${f.cat} w=${78} h=${116}/>
+      </div>
+      <div className="flex-1 grid sm:grid-cols-2 gap-x-4">
+        <div><label className="l">Titel</label><input className="inp" value=${f.title} onInput=${e=>set('title',e.target.value)}/></div>
+        <div><label className="l">Autor</label><input className="inp" value=${f.author} onInput=${e=>set('author',e.target.value)}/></div>
+        <div><label className="l">Kategorie</label><input className="inp" list="cats" value=${f.cat} onInput=${e=>set('cat',e.target.value)}/><datalist id="cats">${cats.map(c=>html`<option key=${c} value=${c}/>`)}</datalist></div>
+        <div><label className="l">Status</label><select className="inp" value=${f.status} onChange=${e=>set('status',e.target.value)}>${STAT.map(s=>html`<option key=${s}>${s}</option>`)}</select></div>
+      </div>
+    </div>
+
+    <label className="l">Buchcover (wird automatisch gesucht oder eigene URL einfügen)</label>
+    <div className="flex flex-wrap items-center gap-2">
+      <input className="inp flex-1" style=${{minWidth:200}} placeholder="https://… Cover-Bild-URL" value=${f.cover||''} onInput=${e=>set('cover',e.target.value)}/>
+      <button type="button" className="btn" disabled=${loadingCov||!f.title.trim()} onClick=${fetchCovers}><${Ic} n="img" s=${14}/> ${loadingCov ? 'Suche …' : 'Cover suchen'}</button>
+      ${f.cover && html`<button type="button" className="btn" onClick=${()=>set('cover','')}>Entfernen</button>`}
+    </div>
+    ${covers.length > 0 && html`<div className="flex flex-wrap gap-2 mt-2.5">
+      ${covers.map((c, idx) => html`<button type="button" key=${idx} onClick=${()=>set('cover', c.url)} className=${'cover-pick '+(f.cover===c.url?'sel':'')} title=${c.label}>
+        <img src=${c.url} alt=${c.label} style=${{width:46, height:68, objectFit:'cover', display:'block'}}/>
+      </button>`)}
+    </div>`}
+
+    <label className="l">Komma-Bewertung${f.status==='Merkliste'?' (optional)':''} — linke Sternhälfte = x,5</label>
+    <div className="flex flex-wrap items-center gap-3">
+      <${Stars} v=${f.rating} on=${v=>set('rating',v)} s=${24}/>
+      <span className="text-sm font-semibold">${f.rating ? `${fmtRating(f.rating)} / 5,0 ★` : 'Keine Bewertung'}</span>
+      <div className="flex gap-1">
+        <button type="button" className="chip" onClick=${()=>set('rating', Math.max(0, +(f.rating - 0.5).toFixed(1)))}>−0,5</button>
+        <button type="button" className="chip" onClick=${()=>set('rating', Math.min(5, +(f.rating + 0.5).toFixed(1)))}>+0,5</button>
+      </div>
+    </div>
+
+    <label className="l">Schlagwörter / Themen-Tags (${(f.kw||[]).length} / 5 — erscheinen im Freunde-Feed)</label>
+    <div className="flex flex-wrap gap-1.5 mb-2">
+      ${(f.kw||[]).map(t => html`<button type="button" key=${t} className="chip k on" onClick=${()=>tog('kw',t)}>#${t} ×</button>`)}
+    </div>
+    <div className="flex flex-wrap gap-2 items-center">
+      <input className="inp" style=${{maxWidth:320}} disabled=${(f.kw||[]).length>=5} placeholder=${(f.kw||[]).length>=5 ? 'Maximal 5 Schlagwörter erreicht' : 'z. B. Stoizismus, Ethik + Enter'} value=${nkw} onInput=${e=>setNkw(e.target.value)} onKeyDown=${e=>{if(e.key==='Enter'){e.preventDefault();addKeywords(nkw);}}}/>
+      ${nkw.trim() && html`<button type="button" className="btn" onClick=${()=>addKeywords(nkw)}>Hinzufügen</button>`}
+    </div>
+    <div className="flex flex-wrap gap-1.5 mt-2">
+      ${kwPool.filter(t => !(f.kw||[]).includes(t)).slice(0, 10).map(t => html`<button type="button" key=${t} disabled=${(f.kw||[]).length>=5} className="chip" onClick=${()=>addKeywords(t)}>+${t}</button>`)}
+    </div>
+
+    <label className="l">Stärken (für Lese-DNA & KI-Empfehlungen)</label>
+    <div className="flex flex-wrap gap-1.5">${[...ST,...d.cs].map(t=>html`<button type="button" key=${t} className=${'chip s '+(f.s.includes(t)?'on':'')} onClick=${()=>tog('s',t)}>${t}</button>`)}</div>
+    <input className="inp mt-2" style=${{maxWidth:260}} placeholder="Eigener Stärken-Tag + Enter" value=${ns} onInput=${e=>setNs(e.target.value)} onKeyDown=${e=>e.key==='Enter'&&add('s',ns,setNs)}/>
+
+    <label className="l">Schwächen (für Lese-DNA & KI-Empfehlungen)</label>
+    <div className="flex flex-wrap gap-1.5">${[...WT,...d.cw].map(t=>html`<button type="button" key=${t} className=${'chip w '+(f.w.includes(t)?'on':'')} onClick=${()=>tog('w',t)}>${t}</button>`)}</div>
+    <input className="inp mt-2" style=${{maxWidth:260}} placeholder="Eigener Schwächen-Tag + Enter" value=${nw} onInput=${e=>setNw(e.target.value)} onKeyDown=${e=>e.key==='Enter'&&add('w',nw,setNw)}/>
+
+    <label className="l">Kernthese / Fazit (fließt in Lese-DNA & KI-Empfehlungen ein)</label>
+    <textarea className="inp" rows="2" placeholder="Kernaussage des Buches in 1–2 Sätzen …" value=${f.fazit} onInput=${e=>set('fazit',e.target.value)}/>
+
+    <label className="l">Persönlicher Kommentar (unabhängig vom KI-Algorithmus — für dich & den Feed)</label>
+    <textarea className="inp" rows="3" placeholder="Deine ganz persönlichen Gedanken, Zitate oder Eindrücke zum Gelesenen …" value=${f.comment||''} onInput=${e=>set('comment',e.target.value)}/>
+
+    <div className="flex gap-2 mt-4">
+      <button className="btn p" disabled=${!f.title.trim()} onClick=${()=>onSave({...f,title:f.title.trim(),cat:f.cat.trim()||'Sachbuch',updatedAt:Date.now()})}>Speichern</button>
+      <button className="btn" onClick=${onCancel}>Abbrechen</button>
+    </div>
+  </div>`;
+}
+
+function Library({d, upd}) {
+  const [q, setQ] = useState('');
+  const [fs, setFs] = useState('');
+  const [minR, setMinR] = useState(0);
+  const [ft, setFt] = useState('');
+  const [ed, setEd] = useState(null);
+  const all = [...new Set([...ST, ...WT, ...d.cs, ...d.cw, ...(d.ckw||[]), ...d.books.flatMap(b=>b.kw||[])])];
+  const top5 = d.top5 || [];
+
+  const list = d.books.filter(b =>
+    (!q || (b.title+' '+b.author+' '+b.fazit+' '+(b.comment||'')+' '+(b.kw||[]).join(' ')).toLowerCase().includes(q.toLowerCase())) &&
+    (!fs || b.status === fs) &&
+    (b.rating || 0) >= minR &&
+    (!ft || b.s.includes(ft) || b.w.includes(ft) || (b.kw||[]).includes(ft))
+  );
+
+  const blank = {title:'',author:'',cat:'Sachbuch',status:'Gelesen',rating:0,cover:'',kw:[],s:[],w:[],fazit:'',comment:''};
+  const addTag = (k, t) => {
+    const key = k==='s'?'cs':k==='w'?'cw':'ckw';
+    const base = k==='s'?ST:k==='w'?WT:DEFAULT_KW;
+    if (![...base, ...(d[key]||[])].includes(t)) upd({[key]:[...(d[key]||[]), t]});
+  };
+  const onSave = b => { upd({books: b.id ? d.books.map(x=>x.id===b.id?{...b,sample:false}:x) : [{...b,id:uid()},...d.books]}); setEd(null); };
+
+  const toggleTop5 = bookId => {
+    if (top5.includes(bookId)) {
+      upd({top5: top5.filter(id => id !== bookId)});
+    } else if (top5.length < 5) {
+      upd({top5: [...top5, bookId]});
+    }
+  };
+
+  return html`<div>
+    <div className="flex flex-wrap gap-2 items-center mb-5">
+      <div className="relative flex-1" style=${{minWidth:180}}><span className="mut absolute" style=${{left:10,top:9}}><${Ic} n="search" s=${15}/></span><input className="inp" style=${{paddingLeft:32}} placeholder="Titel, Autor, Kommentar, Schlagwort …" value=${q} onInput=${e=>setQ(e.target.value)}/></div>
+      <select className="inp" style=${{width:'auto'}} value=${fs} onChange=${e=>setFs(e.target.value)}><option value="">Alle Status</option>${STAT.map(s=>html`<option key=${s}>${s}</option>`)}</select>
+      <select className="inp" style=${{width:'auto'}} value=${minR} onChange=${e=>setMinR(+e.target.value)}>${[0,1,2,2.5,3,3.5,4,4.5,5].map(n=>html`<option key=${n} value=${n}>${n?'≥ '+fmtRating(n)+' ★':'Alle Sterne'}</option>`)}</select>
+      <select className="inp" style=${{width:'auto',maxWidth:200}} value=${ft} onChange=${e=>setFt(e.target.value)}><option value="">Alle Tags & Schlagwörter</option>${all.map(t=>html`<option key=${t}>${t}</option>`)}</select>
+      <button className="btn p" onClick=${()=>setEd(blank)}><${Ic} n="plus" s=${15}/> Buch</button>
+    </div>
+    ${ed && html`<${Form} key=${ed.id||'new'} init=${ed} d=${d} addTag=${addTag} onSave=${onSave} onCancel=${()=>setEd(null)}/>`}
+    ${!list.length && html`<p className="mut text-center py-12">Keine Bücher gefunden.</p>`}
+    <div className="grid gap-3">${list.map(b => {
+      const rank = top5.indexOf(b.id);
+      return html`<div key=${b.id} className="card p-4 book" style=${{'--c':catCol(b.cat)}}>
+        <div className="flex gap-3.5 items-start">
+          <${BookCover} src=${b.cover} title=${b.title} author=${b.author} cat=${b.cat} w=${58} h=${86}/>
+          <div className="flex-1 min-w-0">
+            <div className="flex justify-between gap-2 items-start">
+              <div>
+                <h3 className="serif text-xl font-medium leading-snug m-0">${b.title}</h3>
+                <p className="mut text-sm m-0 mt-0.5">${b.author} · ${b.cat} · ${b.status}</p>
+              </div>
+              <div className="flex flex-col items-end gap-1.5">
+                <${Stars} v=${b.rating||0} showNum=${true}/>
+                <div className="flex items-center gap-1">
+                  <button type="button" className=${'chip top '+(rank>=0?'on':'')} disabled=${rank<0 && top5.length>=5} title=${rank>=0?'Aus Top 5 entfernen':top5.length>=5?'Bereits 5 Favoriten gewählt':'Zu Top 5 Favoriten hinzufügen'} onClick=${()=>toggleTop5(b.id)}>
+                    ${rank>=0 ? `★ #${rank+1}` : '☆ Top 5'}
+                  </button>
+                  <button className="btn" style=${{padding:'3px 7px'}} aria-label="Bearbeiten" onClick=${()=>setEd(b)}><${Ic} n="pen" s=${13}/></button>
+                  <${Del} small onDo=${()=>upd({books:d.books.filter(x=>x.id!==b.id), top5: top5.filter(id=>id!==b.id)})}/>
+                </div>
+              </div>
+            </div>
+
+            ${(b.kw||[]).length>0 && html`<div className="flex flex-wrap gap-1.5 mt-2.5">${b.kw.map(t=>html`<span key=${t} className="kw-pill">#${t}</span>`)}</div>`}
+            ${(b.s.length>0||b.w.length>0) && html`<div className="flex flex-wrap gap-1.5 mt-2">${b.s.map(t=>html`<span key=${t} className="tag good">${t}</span>`)}${b.w.map(t=>html`<span key=${t} className="tag bad">${t}</span>`)}</div>`}
+            ${(b.fazit||b.note) && html`<p className="serif text-base mt-3 mb-0" style=${{lineHeight:1.55,fontStyle:b.fazit?'normal':'italic'}}>${b.fazit||b.note}</p>`}
+            ${b.comment && html`<div className="note-box text-sm">
+              <span className="mut text-xs font-semibold uppercase tracking-wider block mb-0.5">Persönlicher Kommentar</span>
+              <p className="m-0" style=${{lineHeight:1.5}}>${b.comment}</p>
+            </div>`}
+          </div>
+        </div>
+      </div>`;
+    })}</div>
+  </div>`;
+}
+
+// =========================================================================
+// EMPFEHLUNGS-LABOR MIT WEBLLM (100% OPEN SOURCE & LOKAL IM BROWSER)
+// =========================================================================
+const MODES = {
+  deepen: {n: 4, t: 'Muster-Match', sub: 'Vertiefen: 4 Bücher, die deine Positiv-Muster treffen und typische Kritikpunkte vermeiden.'},
+  challenge: {n: 3, t: 'Anti-Echo-Kammer', sub: 'Herausfordern: 3 starke Gegenpositionen zu den Grundannahmen deiner Favoriten.'}
+};
+
+const WEBLLM_MODELS = [
+  {id: 'Qwen2.5-3B-Instruct-q4f16_1-MLC', label: 'Qwen 2.5 3B (Empfohlen für Deutsch · ~2,4 GB)'},
+  {id: 'Llama-3.2-3B-Instruct-q4f16_1-MLC', label: 'Llama 3.2 3B (Ausgewogen · ~2,2 GB)'},
+  {id: 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC', label: 'Qwen 2.5 1.5B (Schneller Download · ~1,1 GB)'}
+];
+
+function Lab({d, upd}) {
+  const [mode, setMode] = useState(d.recs ? d.recs.mode : 'deepen');
+  const [modelId, setModelId] = useState(WEBLLM_MODELS[0].id);
+  const [busy, setBusy] = useState(false);
+  const [prog, setProg] = useState({pct: 0, text: ''});
+  const [err, setErr] = useState('');
+  const read = d.books.filter(b => b.status === 'Gelesen' && b.rating > 0);
+
+  async function gen() {
+    setBusy(true); setErr('');
+    setProg({pct: 0, text: 'Prüfe WebGPU & initialisiere WebLLM …'});
+    try {
+      if (!navigator.gpu) throw new Error('Dein Browser oder Gerät unterstützt kein WebGPU. Bitte nutze Chrome, Edge oder einen aktuellen Desktop-Browser.');
+      const webllm = await import('https://esm.run/@mlc-ai/web-llm');
+      if (!window.__webllmEngine || window.__webllmModel !== modelId) {
+        window.__webllmEngine = await webllm.CreateMLCEngine(modelId, {
+          initProgressCallback: report => setProg({pct: Math.round((report.progress || 0) * 100), text: report.text || 'Lade Modellgewichte …'})
+        });
+        window.__webllmModel = modelId;
+      }
+      setProg({pct: 100, text: 'Analysiere deine Lese-DNA und generiere Vorschläge …'});
+      const M = MODES[mode];
+      // Hinweis: b.comment wird bewusst NICHT an das LLM gesendet (bleibt unabhängig vom Algorithmus)
+      const data = JSON.stringify(read.map(b => ({
+        titel: b.title, autor: b.author, kategorie: b.cat, sterne: b.rating, schlagwoerter: b.kw||[], staerken: b.s, schwaechen: b.w, fazit: b.fazit
+      })));
+      const task = mode === 'deepen'
+        ? `Analysiere, welche Themen, Schlagwörter und Stärken-Tags meine hoch bewerteten Bücher (4–5 Sterne) verbinden und welche Schwächen-Tags zu Abwertungen führen. Schlage genau 4 real existierende Bücher vor, die diese Positiv-Muster treffen und meine typischen Kritikpunkte vermeiden.`
+        : `Identifiziere die zentralen Grundannahmen meiner bestbewerteten Bücher. Schlage genau 3 intellektuell redliche, starke Gegenpositionen (real existierende Bücher) vor, die meine Favoriten fundiert herausfordern.`;
+
+      const prompt = `Du bist ein präziser Literatur-Lektor. Hier sind meine gelesenen Bücher als JSON:\n${data}\n\n${task}\n\nRegeln:\n1. Nur real existierende Bücher mit korrektem Autor und Erscheinungsjahr.\n2. Keine Bücher vorschlagen, die schon in meiner Bibliothek stehen (${d.books.map(b=>b.title).join('; ')}).\n3. Das Feld "wieso" hat 2–3 präzise deutsche Sätze und nennt konkret meine Titel und Tags.\n4. "matchTags" sind 4 erwartete Schlagwörter.\n5. Antworte ausschließlich als valides JSON ohne Markdown in genau diesem Format:\n{"empfehlungen":[{"titel":"...","autor":"...","jahr":2020,"kategorie":"...","wieso":"...","matchTags":["..."]}]}`;
+
+      const reply = await window.__webllmEngine.chat.completions.create({
+        messages: [
+          {role: 'system', content: 'Du antwortest ausschließlich mit validem JSON auf Deutsch.'},
+          {role: 'user', content: prompt}
+        ],
+        temperature: 0.5,
+        max_tokens: 1400,
+        response_format: {type: 'json_object'}
+      });
+
+      const raw = reply.choices[0].message.content || '';
+      const jsonMatch = raw.match(/\{[\s\S]*\}/);
+      const parsed = JSON.parse(jsonMatch ? jsonMatch[0] : raw);
+      const items = (Array.isArray(parsed) ? parsed : parsed.empfehlungen || []).slice(0, M.n);
+      if (!items.length) throw new Error('Das Modell hat keine strukturierten Vorschläge zurückgegeben. Bitte erneut versuchen.');
+
+      // Optional Cover für die Empfehlungen nachladen
+      const enriched = await Promise.all(items.map(async it => {
+        try {
+          const covs = await searchBookCovers(it.titel, it.autor);
+          return {...it, cover: covs[0] ? covs[0].url : ''};
+        } catch (e) { return it; }
+      }));
+
+      upd({recs: {mode, items: enriched, at: Date.now(), model: modelId}});
+    } catch (e) {
+      setErr('Fehler: ' + ((e && e.message) || 'Unbekannter Fehler bei WebLLM'));
+    } finally {
+      setBusy(false); setProg({pct: 0, text: ''});
+    }
+  }
+
+  const has = t => d.books.some(b => b.title.toLowerCase() === (t||'').toLowerCase());
+  const add = it => upd({books: [{id: uid(), title: it.titel, author: it.autor, cat: it.kategorie||'Sachbuch', status: 'Merkliste', rating: 0, cover: it.cover||'', kw: (it.matchTags||[]).slice(0,5), s: [], w: [], fazit: '', comment: '', note: it.wieso, updatedAt: Date.now()}, ...d.books]});
+  const R = d.recs;
+
+  return html`<div>
+    <div className="grid sm:grid-cols-2 gap-3 mb-4">${Object.entries(MODES).map(([k,m]) => html`<button key=${k} onClick=${()=>setMode(k)} className="card p-4 text-left cursor-pointer" style=${{borderColor:mode===k?'var(--fg)':'var(--line)',borderWidth:mode===k?2:1,color:'var(--fg)'}}><div className="serif text-lg font-medium">${m.t}</div><div className="mut text-sm mt-1">${m.sub}</div></button>`)}</div>
+    <div className="card p-4 mb-5">
+      <label className="l" style=${{marginTop:0}}>Lokales Open-Source-Modell (WebLLM · 100 % kostenlos & privat im Browser)</label>
+      <div className="flex flex-wrap items-center gap-3 mt-1">
+        <select className="inp" style=${{maxWidth:380}} disabled=${busy} value=${modelId} onChange=${e=>setModelId(e.target.value)}>
+          ${WEBLLM_MODELS.map(m => html`<option key=${m.id} value=${m.id}>${m.label}</option>`)}
+        </select>
+        <button className="btn p" disabled=${busy||!read.length} onClick=${gen}><${Ic} n="sp" s=${15}/> ${busy ? 'KI arbeitet lokal …' : 'Empfehlungen generieren'}</button>
+      </div>
+      <p className="mut text-xs mt-2 mb-0">${read.length ? `Basis: ${read.length} bewertete Bücher (persönliche Kommentare bleiben außen vor). Beim ersten Start wird das Modell einmalig in den Browser-Cache geladen.` : 'Bewerte zuerst mindestens ein gelesenes Buch.'}</p>
+      ${busy && prog.text && html`<div className="mt-3">
+        <div className="flex justify-between text-xs mut mb-1"><span>${prog.text}</span><span>${prog.pct}%</span></div>
+        <div className="bar"><i style=${{width: prog.pct+'%', background: 'var(--acc)'}}/></div>
+      </div>`}
+    </div>
+    ${err && html`<p className="bad text-sm mb-4">${err}</p>`}
+    ${R && html`<div>
+      <p className="mut text-xs uppercase tracking-wider mb-3">${MODES[R.mode].t} · ${new Date(R.at).toLocaleString('de-DE')}</p>
+      <div className="grid gap-3">${R.items.map((it, i) => html`<div key=${i} className="card p-5 flex gap-4 items-start">
+        <${BookCover} src=${it.cover} title=${it.titel} author=${it.autor} cat=${it.kategorie} w=${62} h=${92}/>
+        <div className="flex-1 min-w-0">
+          <h3 className="serif text-xl font-medium m-0">${it.titel}</h3>
+          <p className="mut text-sm m-0 mt-0.5">${it.autor} · ${it.jahr} · ${it.kategorie}</p>
+          <p className="serif text-base mt-3 mb-3" style=${{lineHeight:1.55}}><b className="font-semibold">Wieso: </b>${it.wieso}</p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap gap-1.5">${(it.matchTags||[]).map(t => html`<span key=${t} className="kw-pill">#${t}</span>`)}</div>
+            <button className="btn" disabled=${has(it.titel)} onClick=${()=>add(it)}><${Ic} n="plus" s=${14}/> ${has(it.titel) ? 'In Bibliothek' : 'Auf Merkliste setzen'}</button>
+          </div>
+        </div>
+      </div>`)}</div>
+    </div>`}
+  </div>`;
+}
+
+function Bars({rows, cls, max}) {
+  return rows.length
+    ? html`<div className="grid gap-2.5">${rows.map(([t,n]) => html`<div key=${t}><div className="flex justify-between text-sm mb-1"><span>${t}</span><span className="mut">${typeof n==='number'&&n%1?fmtNum(n,1):n}</span></div><div className="bar"><i style=${{width:(n/max*100)+'%',background:cls}}/></div></div>`)}</div>`
+    : html`<p className="mut text-sm m-0">Noch keine Daten.</p>`;
+}
+
+const PERS = {'Empirisch fundiert':['🐿️','Das Belege-Eichhörnchen','Sammelt Fakten wie andere Nüsse und glaubt nur, was sich belegen lässt.'],'Präzise Argumentation':['🦉','Die Logik-Eule','Liebt saubere Gedankengänge und entdeckt jede Lücke im Argument.'],'Starker Perspektivwechsel':['🦦','Der Perspektiv-Otter','Taucht gern in fremde Denkwelten ab und kommt anders wieder hoch.'],'Brillanter Stil':['🦚','Der Satzschmuck-Pfau','Für diese Leseart zählt, wie schön ein Gedanke formuliert ist.'],'Zeitlos':['🐢','Die Klassiker-Schildkröte','Setzt auf Bücher, die schon Jahrhunderte durchgehalten haben.'],'Hohe Informationsdichte':['🦡','Der Kompakt-Dachs','Gräbt nach Büchern, in denen jeder Satz etwas trägt.']};
+const PW = {'Zu langatmig':['🦋','Der Ungeduldige Falter','Flattert weiter, wenn ein Buch zu lange auf der Stelle tritt.'],'Einseitig':['🦊','Der Skeptiker-Fuchs','Wittert einseitige Thesen schon auf Seite drei.'],'Schwach belegt':['🦔','Der Beleg-Igel','Rollt sich bei dünnen Quellen sofort zusammen.'],'Redundant':['🐈','Die Wiederholungs-Katze','Hat alles schon beim ersten Mal verstanden.'],'Wenig Tiefgang':['🐬','Der Tiefsee-Delfin','Will unter die Oberfläche, nicht nur plätschern.']};
+
+function persona(bs) {
+  const r = bs.filter(b => b.rating > 0);
+  if (r.length < 2) return {emoji:'🐣', name:'Das Lesezeichen-Küken', desc:'Frisch geschlüpft: Bewerte ein paar Bücher, dann gibt es den echten Spitznamen.'};
+  if (avg(r.map(b=>b.rating)) < 2.8) return {emoji:'🧐', name:'Der Kritik-Kauz', desc:'Streng, aber gerecht. Gute Bücher müssen sich ihre Sterne verdienen.'};
+  const pick = (l, M) => { for (const [t] of l) if (M[t]) return M[t]; };
+  const x = pick(countTags(r.filter(b=>b.rating>=4),'s'), PERS) || pick(countTags(r.filter(b=>b.rating<4),'w'), PW) || ['📚','Der Bücherwurm','Liest einfach gern und breit.'];
+  return {emoji: x[0], name: x[1], desc: x[2]};
+}
+
+function Dna({d}) {
+  const rated = d.books.filter(b => b.rating > 0);
+  const hi = rated.filter(b => b.rating >= 4), lo = rated.filter(b => b.rating < 4);
+  const top = countTags(hi, 's').slice(0, 6), weak = countTags(lo, 'w').slice(0, 6);
+  const topKw = countTags(d.books, 'kw').slice(0, 6);
+  const cats = {}; rated.forEach(b => (cats[b.cat] = cats[b.cat] || []).push(b.rating));
+  const catRows = Object.entries(cats).map(([c,v]) => [c+' ('+v.length+')', avg(v)]).sort((a,b) => b[1] - a[1]);
+  const stat = s => d.books.filter(b => b.status === s).length;
+  const pe = persona(d.books);
+  const top5Books = (d.top5 || []).map(id => d.books.find(b => b.id === id)).filter(Boolean);
+  const Box = ({t, children}) => html`<div className="card p-5"><h3 className="serif text-lg font-medium mt-0 mb-4">${t}</h3>${children}</div>`;
+  return html`<div className="grid gap-4">
+    <div className="card p-5 flex items-center gap-4"><span className="text-5xl">${pe.emoji}</span><div><div className="mut text-xs uppercase tracking-wider">Dein Lese-Spitzname</div><div className="serif text-2xl font-semibold">${pe.name}</div><div className="mut text-sm">${pe.desc}</div></div></div>
+    ${top5Books.length > 0 && html`<${Box} t="Deine Top 5 Favoriten">
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+        ${top5Books.map((b, idx) => html`<div key=${b.id} className="flex flex-col items-center text-center">
+          <div className="relative">
+            <${BookCover} src=${b.cover} title=${b.title} author=${b.author} cat=${b.cat} w=${76} h=${112}/>
+            <span className="text-xs font-bold px-1.5 py-0.5 rounded" style=${{position:'absolute',top:-6,left:-6,background:'var(--star)',color:'#1a1a2e',border:'1.5px solid var(--ink)'}}>#${idx+1}</span>
+          </div>
+          <div className="serif text-xs font-semibold mt-1.5 line-clamp-2">${b.title}</div>
+          ${b.rating > 0 && html`<div className="text-xs mut">${fmtRating(b.rating)} ★</div>`}
+        </div>`)}
+      </div>
+    <//>`}
+    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">${[['Bücher',d.books.length],['Gelesen',stat('Gelesen')],['Merkliste',stat('Merkliste')],['Ø Bewertung',rated.length?fmtNum(avg(rated.map(b=>b.rating)),2):'–']].map(([l,v]) => html`<div key=${l} className="card p-4"><div className="mut text-xs uppercase tracking-wider">${l}</div><div className="serif text-3xl mt-1">${v}</div></div>`)}</div>
+    <div className="grid md:grid-cols-2 gap-4">
+      <${Box} t="Top-Stärken (≥ 4,0 Sterne)"><${Bars} rows=${top} cls="var(--good)" max=${Math.max(1,...top.map(x=>x[1]))}/><//>
+      <${Box} t="Häufigste Schwächen (< 4,0 Sterne)"><${Bars} rows=${weak} cls="var(--bad)" max=${Math.max(1,...weak.map(x=>x[1]))}/><//>
+    </div>
+    <div className="grid md:grid-cols-2 gap-4">
+      <${Box} t="Top-Schlagwörter"><${Bars} rows=${topKw} cls="var(--kw)" max=${Math.max(1,...topKw.map(x=>x[1]))}/><//>
+      <${Box} t="Ø Bewertung nach Kategorie"><${Bars} rows=${catRows} cls="var(--star)" max=${5}/><//>
+    </div>
+  </div>`;
+}
+
+// =========================================================================
+// LETTERBOXD-STYLE FREUNDE-FEED, TOP 5 FAVORITEN, PROFILBILD, LIKES & KOMMENTARE
+// =========================================================================
+function Friends({d, upd, user}) {
+  const [ps, setPs] = useState([]);
+  const [comments, setComments] = useState([]);
+  const [drafts, setDrafts] = useState({});
+  const [nm, setNm] = useState('');
+  const [autoSync, setAutoSync] = useState(true);
+  const [view, setView] = useState('feed'); // 'feed' | 'shelf'
+  const [filter, setFilter] = useState('all'); // 'all' | 'friends' | 'reviews'
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const avFile = useRef();
+
+  useEffect(() => {
+    if (!db || !user) { setPs([]); setComments([]); return; }
+    const unsubP = onSnapshot(collection(db, 'profiles'), snap => {
+      setPs(snap.docs.map(z => ({id: z.id, ...z.data()})));
+    }, e => setMsg('Fehler beim Laden der Profile: ' + e.message));
+
+    const unsubC = onSnapshot(collection(db, 'comments'), snap => {
+      setComments(snap.docs.map(z => ({id: z.id, ...z.data()})));
+    }, () => {});
+
+    return () => { unsubP(); unsubC(); };
+  }, [user]);
+
+  const mine = user && ps.find(p => p.id === user.uid);
+  useEffect(() => {
+    if (mine && !nm) setNm(mine.name || '');
+    else if (user && !nm && user.displayName) setNm(user.displayName);
+  }, [mine, user]);
+
+  const currentAvatar = d.avatar || (mine && mine.avatar) || (user && user.photoURL) || '📚';
+  const top5Ids = d.top5 || [];
+  const myTop5Books = top5Ids.map(id => d.books.find(b => b.id === id)).filter(Boolean);
+
+  const buildPayload = (overrides = {}) => {
+    const resolvedTop5 = (overrides.top5Ids || top5Ids)
+      .map(id => d.books.find(b => b.id === id))
+      .filter(Boolean)
+      .slice(0, 5)
+      .map(b => ({id: b.id, t: b.title, a: b.author, c: b.cat, r: b.rating || 0, cov: b.cover || ''}));
+
+    return {
+      name: ((overrides.name !== undefined ? overrides.name : nm).trim() || (user && user.displayName) || 'Anonyme Leseratte').slice(0, 30),
+      avatar: overrides.avatar !== undefined ? overrides.avatar : currentAvatar,
+      at: Date.now(),
+      liked: overrides.liked !== undefined ? overrides.liked : (mine ? (mine.liked || []) : []),
+      top5: resolvedTop5,
+      books: d.books.slice(0, 300).map(b => ({
+        id: b.id, t: b.title, a: b.author, c: b.cat, st: b.status, r: b.rating || 0,
+        cov: b.cover || '', kw: (b.kw || []).slice(0, 5), s: b.s || [], w: b.w || [],
+        f: (b.fazit || '').slice(0, 400), cm: (b.comment || '').slice(0, 500), at: b.updatedAt || Date.now()
+      }))
+    };
+  };
+
+  // Auto-Sync bei Änderungen an Büchern, Top 5 oder Profilbild
+  useEffect(() => {
+    if (!db || !user || !mine || !autoSync) return;
+    const t = setTimeout(() => {
+      setDoc(doc(db, 'profiles', user.uid), buildPayload()).catch(() => {});
+    }, 900);
+    return () => clearTimeout(t);
+  }, [d.books, d.top5, d.avatar, autoSync]);
+
+  if (!isFirebaseConfigured) {
+    return html`<div className="card p-5">
+      <h3 className="serif text-xl font-medium mt-0 mb-2">Firebase noch nicht eingerichtet</h3>
+      <p className="mut text-sm mb-0">Trage oben in der <code>index.html</code> unter <code>FIREBASE_CONFIG</code> deine Projektdaten aus der Firebase Console ein, um Google-Login und den Letterboxd-Freunde-Feed zu aktivieren.</p>
+    </div>`;
+  }
+
+  if (!user) {
+    return html`<div className="card p-6 text-center">
+      <h3 className="serif text-2xl font-medium mt-0 mb-2">Mit Google anmelden</h3>
+      <p className="mut text-sm max-w-md mx-auto mb-5">Melde dich mit deinem Google-Konto an, um dein Profilbild und deine Top 5 Favoriten einzurichten, Bewertungen zu liken und Kommentare unter Beiträgen von Freunden zu schreiben.</p>
+      <button className="btn p" onClick=${()=>signInWithPopup(auth, provider).catch(e=>setMsg(e.message))}><${Ic} n="user" s=${15}/> Mit Google anmelden</button>
+      ${msg && html`<p className="bad text-sm mt-3 mb-0">${msg}</p>`}
+    </div>`;
+  }
+
+  async function share() {
+    setBusy(true); setMsg('');
+    try {
+      await setDoc(doc(db, 'profiles', user.uid), buildPayload());
+      setMsg('Profil & Feed aktualisiert.');
+    } catch (e) { setMsg('Speichern fehlgeschlagen: ' + e.message); }
+    setBusy(false);
+  }
+
+  const rm = async () => {
+    try { await deleteDoc(doc(db, 'profiles', user.uid)); setMsg('Profil aus dem Feed entfernt.'); }
+    catch (e) { setMsg(e.message); }
+  };
+
+  async function onAvatarFile(e) {
+    const file = e.target.files[0]; if (!file) return;
+    try {
+      const dataUrl = await compressAvatar(file);
+      upd({avatar: dataUrl});
+      if (mine) await setDoc(doc(db, 'profiles', user.uid), buildPayload({avatar: dataUrl}));
+      setMsg('Profilbild aktualisiert.');
+    } catch (err) { setMsg('Bild konnte nicht verarbeitet werden.'); }
+    e.target.value = '';
+  }
+
+  const setAvatarChoice = async val => {
+    upd({avatar: val});
+    if (mine) {
+      try { await setDoc(doc(db, 'profiles', user.uid), buildPayload({avatar: val})); } catch (e) {}
+    }
+  };
+
+  const setTop5Slot = async (slotIdx, bookId) => {
+    const next = [...top5Ids];
+    if (!bookId) {
+      next.splice(slotIdx, 1);
+    } else {
+      const existingIdx = next.indexOf(bookId);
+      if (existingIdx >= 0) next.splice(existingIdx, 1);
+      next.splice(slotIdx, 0, bookId);
+    }
+    const trimmed = next.slice(0, 5);
+    upd({top5: trimmed});
+    if (mine) {
+      try { await setDoc(doc(db, 'profiles', user.uid), buildPayload({top5Ids: trimmed})); } catch (e) {}
+    }
+  };
+
+  // Anonyme Likes (keine Namen sichtbar, nur Gesamtanzahl + eigener Status)
+  async function toggleLike(entryKey) {
+    const cur = mine ? (mine.liked || []) : [];
+    const next = cur.includes(entryKey) ? cur.filter(x => x !== entryKey) : [...cur, entryKey];
+    try {
+      await setDoc(doc(db, 'profiles', user.uid), buildPayload({liked: next}));
+    } catch (e) { setMsg('Like fehlgeschlagen: ' + e.message); }
+  }
+
+  // Kommentare unter Bewertungen anderer Personen (und eigener)
+  async function submitComment(item) {
+    const text = (drafts[item.key] || '').trim();
+    if (!text) return;
+    setDrafts(x => ({...x, [item.key]: ''}));
+    try {
+      await addDoc(collection(db, 'comments'), {
+        entryKey: item.key,
+        targetUid: item.userId,
+        uid: user.uid,
+        authorName: (nm.trim() || user.displayName || 'Leseratte').slice(0, 30),
+        authorAvatar: currentAvatar,
+        text: text.slice(0, 500),
+        at: Date.now()
+      });
+    } catch (e) {
+      setMsg('Kommentar konnte nicht gesendet werden (Firestore-Regel für comments prüfen): ' + e.message);
+    }
+  }
+
+  async function removeComment(commentId) {
+    try { await deleteDoc(doc(db, 'comments', commentId)); }
+    catch (e) { setMsg(e.message); }
+  }
+
+  const conv = p => (p.books || []).map((b, idx) => ({
+    id: b.id || `${p.id}-${idx}`, title: b.t, author: b.a, cat: b.c, status: b.st,
+    rating: b.r || 0, cover: b.cov || '', kw: b.kw || [], s: b.s || [], w: b.w || [],
+    fazit: b.f || '', comment: b.cm || '', at: b.at || p.at || 0
+  }));
+
+  const myTitles = new Set(d.books.map(b => b.title.toLowerCase()));
+  const addFromFriend = b => {
+    if (myTitles.has(b.title.toLowerCase())) return;
+    upd({books: [{id: uid(), title: b.title, author: b.author, cat: b.cat || 'Sachbuch', status: 'Merkliste', rating: 0, cover: b.cover || '', kw: (b.kw || []).slice(0, 5), s: [], w: [], fazit: '', comment: '', updatedAt: Date.now()}, ...d.books]});
+    setMsg(`„${b.title}“ auf deine Merkliste gesetzt.`);
+  };
+
+  // Likes anonym zählen
+  const likeCounts = {};
+  ps.forEach(p => (p.liked || []).forEach(k => likeCounts[k] = (likeCounts[k] || 0) + 1));
+  const myLikes = new Set((mine && mine.liked) || []);
+
+  // Kommentare nach Beitrag gruppieren
+  const commentsByEntry = {};
+  comments.forEach(c => {
+    if (!commentsByEntry[c.entryKey]) commentsByEntry[c.entryKey] = [];
+    commentsByEntry[c.entryKey].push(c);
+  });
+  Object.values(commentsByEntry).forEach(arr => arr.sort((a, b) => (a.at || 0) - (b.at || 0)));
+
+  const feedItems = ps.flatMap(p => {
+    const bs = conv(p);
+    const pe = persona(bs);
+    return bs.map(b => ({
+      key: `${p.id}:${b.id}`,
+      userId: p.id,
+      userName: p.name,
+      userAvatar: p.avatar || pe.emoji,
+      isMe: p.id === user.uid,
+      persona: pe,
+      book: b
+    }));
+  }).filter(item => {
+    if (filter === 'friends' && item.isMe) return false;
+    if (filter === 'reviews' && !item.book.fazit.trim() && !item.book.comment.trim()) return false;
+    return true;
+  }).sort((a, b) => (b.book.at || 0) - (a.book.at || 0));
+
+  const others = ps.filter(p => p.id !== user.uid);
+  const actionLabel = st => st === 'Gelesen' ? 'hat bewertet' : st === 'Lese ich' ? 'liest gerade' : 'will lesen';
+
+  return html`<div>
+    <div className="card p-5 mb-6">
+      <div className="flex flex-wrap justify-between items-start gap-3 mb-4">
+        <div className="flex items-center gap-3.5">
+          <${Avatar} src=${currentAvatar} name=${nm||user.displayName} size=${58}/>
+          <div>
+            <h3 className="text-lg font-semibold m-0">Dein Profil & Top 5 Favoriten</h3>
+            <p className="mut text-xs m-0 mt-0.5">${user.email}</p>
+            <div className="flex flex-wrap gap-1.5 mt-2">
+              <button type="button" className="btn" style=${{padding:'4px 9px',fontSize:12}} onClick=${()=>avFile.current.click()}><${Ic} n="cam" s=${13}/> Bild hochladen</button>
+              <input ref=${avFile} type="file" accept="image/*" hidden onChange=${onAvatarFile}/>
+              ${user.photoURL && html`<button type="button" className="btn" style=${{padding:'4px 9px',fontSize:12}} onClick=${()=>setAvatarChoice(user.photoURL)}>Google-Bild</button>`}
+            </div>
+          </div>
+        </div>
+        <button className="btn" onClick=${()=>signOut(auth)}><${Ic} n="out" s=${14}/> Abmelden</button>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-1.5 mb-4">
+        <span className="mut text-xs mr-1">Oder Avatar wählen:</span>
+        ${AVATAR_EMOJIS.map(em => html`<button type="button" key=${em} className=${'chip '+(currentAvatar===em?'k on':'')} onClick=${()=>setAvatarChoice(em)}>${em}</button>`)}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2 mb-4">
+        <input className="inp" style=${{maxWidth:220}} placeholder="Anzeigename" value=${nm} onInput=${e=>setNm(e.target.value)}/>
+        <button className="btn p" disabled=${busy} onClick=${share}>${mine ? 'Profil synchronisieren' : 'Profil im Feed teilen'}</button>
+        ${mine && html`<${Del} label="Entfernen" onDo=${rm}/>`}
+      </div>
+
+      <div className="pt-3" style=${{borderTop:'1px dashed var(--line)'}}>
+        <div className="flex justify-between items-center mb-2.5">
+          <span className="text-xs font-semibold uppercase tracking-wider mut">Deine Top 5 Bücher im Profil (${myTop5Books.length} / 5)</span>
+          <span className="text-xs mut">Auch in der Bibliothek über „☆ Top 5“ wählbar</span>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+          ${[0,1,2,3,4].map(slotIdx => {
+            const b = myTop5Books[slotIdx];
+            return html`<div key=${slotIdx} className="p-2 rounded-xl flex flex-col items-center text-center" style=${{background:'var(--bg)',border:'1.5px dashed var(--line)'}}>
+              <span className="text-xs font-bold mb-1" style=${{color:'var(--acc)'}}>#${slotIdx+1}</span>
+              ${b ? html`
+                <${BookCover} src=${b.cover} title=${b.title} author=${b.author} cat=${b.cat} w=${56} h=${84}/>
+                <div className="serif text-xs font-semibold mt-1.5 line-clamp-1 w-full">${b.title}</div>
+                <button type="button" className="mut text-xs mt-1 hover:underline bg-transparent border-0 cursor-pointer" onClick=${()=>setTop5Slot(slotIdx, '')}>Entfernen</button>
+              ` : html`
+                <div className="flex items-center justify-center mut text-xs" style=${{width:56,height:84,border:'1.5px dashed var(--line)',borderRadius:6}}>Leer</div>
+                <select className="inp mt-1.5 text-xs" style=${{padding:'3px 4px',fontSize:11}} value="" onChange=${e=>setTop5Slot(slotIdx, e.target.value)}>
+                  <option value="">+ Buch</option>
+                  ${d.books.filter(x => !top5Ids.includes(x.id)).map(x => html`<option key=${x.id} value=${x.id}>${x.title}</option>`)}
+                </select>
+              `}
+            </div>`;
+          })}
+        </div>
+      </div>
+
+      ${mine && html`<label className="flex items-center gap-2 text-xs mut mt-3 cursor-pointer">
+        <input type="checkbox" checked=${autoSync} onChange=${e=>setAutoSync(e.target.checked)}/>
+        Änderungen automatisch mit dem Freunde-Feed synchronisieren
+      </label>`}
+      ${msg && html`<p className="text-sm good mb-0 mt-2">${msg}</p>`}
+    </div>
+
+    <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+      <div className="flex gap-2">
+        <button className=${'btn '+(view==='feed'?'p':'')} onClick=${()=>setView('feed')}>Letterboxd-Feed (${feedItems.length})</button>
+        <button className=${'btn '+(view==='shelf'?'p':'')} onClick=${()=>setView('shelf')}>Freunde-Profile (${others.length})</button>
+      </div>
+      ${view === 'feed' && html`<div className="flex flex-wrap gap-1.5">
+        ${[['all','Alle Logs'],['friends','Nur Freunde'],['reviews','Mit Text']].map(([k,l]) => html`<button key=${k} className=${'chip k '+(filter===k?'on':'')} onClick=${()=>setFilter(k)}>${l}</button>`)}
+      </div>`}
+    </div>
+
+    ${view === 'feed' ? html`
+      ${!feedItems.length && html`<p className="mut text-center py-10">Noch keine Einträge im Feed. Teile dein Profil oder lade Freunde über deinen GitHub-Link ein!</p>`}
+      <div className="grid gap-4">
+        ${feedItems.map(item => {
+          const b = item.book;
+          const liked = myLikes.has(item.key);
+          const count = likeCounts[item.key] || 0;
+          const inMyLib = myTitles.has(b.title.toLowerCase());
+          const itemComments = commentsByEntry[item.key] || [];
+          return html`<article key=${item.key} className="card p-5 book" style=${{'--c':catCol(b.cat)}}>
+            <div className="flex items-center justify-between gap-2 mb-3 pb-2.5" style=${{borderBottom:'1px dashed var(--line)'}}>
+              <div className="flex items-center gap-2.5">
+                <${Avatar} src=${item.userAvatar} name=${item.userName} size=${34}/>
+                <div className="text-sm">
+                  <span className="font-bold">${item.userName}</span>${item.isMe && html` <span className="mut text-xs">(Du)</span>`}
+                  <span className="mut"> ${actionLabel(b.status)}</span>
+                </div>
+              </div>
+              <span className="mut text-xs">${timeAgo(b.at)}</span>
+            </div>
+
+            <div className="flex gap-3.5 items-start">
+              <${BookCover} src=${b.cover} title=${b.title} author=${b.author} cat=${b.cat} w=${62} h=${92}/>
+              <div className="flex-1 min-w-0">
+                <div className="flex flex-wrap justify-between items-start gap-2">
+                  <div>
+                    <h3 className="serif text-xl font-semibold m-0 leading-snug">${b.title}</h3>
+                    <p className="mut text-sm m-0 mt-0.5">${b.author} · ${b.cat}</p>
+                  </div>
+                  ${b.rating > 0 && html`<${Stars} v=${b.rating} s=${17} showNum=${true}/>`}
+                </div>
+
+                ${b.kw.length > 0 && html`<div className="flex flex-wrap gap-1.5 mt-2.5">
+                  ${b.kw.map(t => html`<span key=${t} className="kw-pill">#${t}</span>`)}
+                </div>`}
+
+                ${(b.s.length > 0 || b.w.length > 0) && html`<div className="flex flex-wrap gap-1.5 mt-2">
+                  ${b.s.map(t => html`<span key=${t} className="tag good">${t}</span>`)}
+                  ${b.w.map(t => html`<span key=${t} className="tag bad">${t}</span>`)}
+                </div>`}
+
+                ${b.fazit && html`<blockquote className="quote-box serif text-base mb-0" style=${{lineHeight:1.55}}>${b.fazit}</blockquote>`}
+                ${b.comment && html`<div className="note-box text-sm">
+                  <p className="m-0" style=${{lineHeight:1.5}}>${b.comment}</p>
+                </div>`}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 mt-4 pt-2.5" style=${{borderTop:'1px solid var(--line)'}}>
+              <div className="flex items-center gap-2">
+                <button type="button" className="chip" style=${liked?{background:'var(--acc)',color:'var(--accfg)'}:{}} onClick=${()=>toggleLike(item.key)}>
+                  <${Ic} n="heart" s=${13} fill=${liked}/> ${count > 0 ? count : 'Gefällt mir'}
+                </button>
+                <span className="mut text-xs inline-flex items-center gap-1"><${Ic} n="chat" s=${13}/> ${itemComments.length}</span>
+              </div>
+              ${!item.isMe && html`<button type="button" className="btn" style=${{padding:'4px 10px',fontSize:12}} disabled=${inMyLib} onClick=${()=>addFromFriend(b)}>
+                <${Ic} n="plus" s=${13}/> ${inMyLib ? 'In deiner Bibliothek' : 'Auf Merkliste'}
+              </button>`}
+            </div>
+
+            <div className="mt-3 pt-2.5" style=${{borderTop:'1px dashed var(--line)'}}>
+              ${itemComments.length > 0 && html`<div className="grid gap-2 mb-2.5">
+                ${itemComments.map(c => html`<div key=${c.id} className="flex items-start justify-between gap-2 text-sm p-2 rounded-lg" style=${{background:'var(--bg)'}}>
+                  <div className="flex items-start gap-2 min-w-0">
+                    <${Avatar} src=${c.authorAvatar} name=${c.authorName} size=${24}/>
+                    <div className="min-w-0">
+                      <span className="font-semibold text-xs">${c.authorName}</span> <span className="mut text-xs">· ${timeAgo(c.at)}</span>
+                      <p className="m-0 mt-0.5 text-sm break-words">${c.text}</p>
+                    </div>
+                  </div>
+                  ${(c.uid === user.uid || item.userId === user.uid) && html`<button type="button" className="mut hover:text-red-500 bg-transparent border-0 cursor-pointer text-xs px-1" title="Kommentar löschen" onClick=${()=>removeComment(c.id)}>×</button>`}
+                </div>`)}
+              </div>`}
+              <div className="flex gap-2">
+                <input className="inp" style=${{padding:'5px 9px',fontSize:13}} placeholder=${item.isMe ? 'Notiz oder Antwort hinzufügen …' : `Kommentar unter ${item.userName}s Bewertung schreiben …`} value=${drafts[item.key]||''} onInput=${e=>setDrafts(x=>({...x,[item.key]:e.target.value}))} onKeyDown=${e=>{if(e.key==='Enter'){e.preventDefault();submitComment(item);}}}/>
+                <button type="button" className="btn" style=${{padding:'5px 10px',fontSize:12}} disabled=${!(drafts[item.key]||'').trim()} onClick=${()=>submitComment(item)}>Senden</button>
+              </div>
+            </div>
+          </article>`;
+        })}
+      </div>
+    ` : html`
+      ${!others.length && html`<p className="mut text-center py-8">Noch keine weiteren Freunde-Profile da. Schicke den Link deiner GitHub-Seite an Freunde!</p>`}
+      <div className="grid gap-4">${others.map(p => {
+        const bs = conv(p), pe = persona(bs), rt = bs.filter(b=>b.rating>0), sh = bs.filter(b=>myTitles.has(b.title.toLowerCase())).length;
+        const topKws = countTags(bs, 'kw').slice(0, 5);
+        const friendTop5 = Array.isArray(p.top5) ? p.top5 : [];
+        return html`<div key=${p.id} className="card p-5">
+          <div className="flex items-center gap-3.5">
+            <${Avatar} src=${p.avatar || pe.emoji} name=${p.name} size=${52}/>
+            <div>
+              <div className="serif text-xl font-semibold">${p.name}</div>
+              <div className="text-sm" style=${{color:'var(--acc)'}}>${pe.emoji} ${pe.name}</div>
+            </div>
+          </div>
+          <p className="mut text-sm mt-3 mb-2">${pe.desc}</p>
+          <p className="text-sm mt-0 mb-3">${bs.length} Bücher · Ø ${rt.length?fmtNum(avg(rt.map(b=>b.rating)),1):'–'} ★${sh?' · '+sh+' gemeinsam':''}</p>
+
+          ${friendTop5.length > 0 && html`<div className="mb-3 p-3 rounded-xl" style=${{background:'var(--bg)',border:'1.5px solid var(--line)'}}>
+            <div className="text-xs font-semibold uppercase tracking-wider mut mb-2">Top 5 Favoriten von ${p.name}</div>
+            <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+              ${friendTop5.map((fb, idx) => html`<div key=${idx} className="flex flex-col items-center text-center">
+                <div className="relative">
+                  <${BookCover} src=${fb.cov} title=${fb.t} author=${fb.a} cat=${fb.c} w=${54} h=${80}/>
+                  <span className="text-xs font-bold px-1 rounded" style=${{position:'absolute',top:-5,left:-5,background:'var(--star)',color:'#1a1a2e',border:'1px solid var(--ink)',fontSize:10}}>#${idx+1}</span>
+                </div>
+                <div className="serif text-xs font-medium mt-1 line-clamp-1 w-full">${fb.t}</div>
+              </div>`)}
+            </div>
+          </div>`}
+
+          ${topKws.length > 0 && html`<div className="flex flex-wrap gap-1.5 mb-3">${topKws.map(([t]) => html`<span key=${t} className="kw-pill">#${t}</span>`)}</div>`}
+          <details><summary className="cursor-pointer text-sm font-medium">Komplette Bücherliste (${bs.length})</summary><div className="grid gap-2 mt-2.5">${[...bs].sort((a,b)=>b.rating-a.rating).map((b,i) => html`<div key=${i} className="flex justify-between items-center gap-2 text-sm">
+            <div className="flex items-center gap-2 min-w-0">
+              <${BookCover} src=${b.cover} title=${b.title} author=${b.author} cat=${b.cat} w=${28} h=${42}/>
+              <span className="truncate">${b.title} <span className="mut">· ${b.status}</span></span>
+            </div>
+            <${Stars} v=${b.rating} s=${13} showNum=${true}/>
+          </div>`)}</div></details>
+        </div>`;
+      })}</div>
+    `}
+  </div>`;
+}
+
+function App() {
+  const [d, setD] = useState(() => {
+    const saved = load();
+    if (!saved) return {books: SAMPLE, top5: SAMPLE.slice(0, 3).map(b => b.id), avatar: '📚', cs: [], cw: [], ckw: [], recs: null};
+    return {
+      cs: [], cw: [], ckw: [], top5: [], avatar: '📚', recs: null,
+      ...saved,
+      books: (saved.books || []).map(b => ({kw: [], cover: '', comment: '', ...b}))
+    };
+  });
+  const [tab, setTab] = useState('lib');
+  const [msg, setMsg] = useState('');
+  const [user, setUser] = useState(null);
+  const fr = useRef();
+
+  useEffect(() => save(d), [d]);
+  useEffect(() => {
+    if (!auth) return;
+    return onAuthStateChanged(auth, u => setUser(u));
+  }, []);
+
+  const upd = p => setD(x => ({...x, ...p}));
+
+  function exp() {
+    const data = JSON.stringify({app:'lese-dna', version:3, exportedAt:new Date().toISOString(), ...d}, null, 2);
+    const filename = 'lese-dna-backup-' + new Date().toISOString().slice(0,10) + '.json';
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([data], {type:'application/json'}));
+    a.download = filename;
+    a.click();
+  }
+
+  function imp(e) {
+    const f = e.target.files[0]; if (!f) return;
+    const r = new FileReader();
+    r.onload = () => {
+      try {
+        const j = JSON.parse(r.result);
+        if (!Array.isArray(j.books)) throw 0;
+        setD({
+          books: j.books.map(b=>({kw:[],cover:'',comment:'',s:[],w:[],fazit:'',rating:0,...b,id:b.id||uid()})),
+          top5: j.top5||[], avatar: j.avatar||'📚',
+          cs:j.cs||[], cw:j.cw||[], ckw:j.ckw||[], recs:j.recs||null
+        });
+        setMsg('Backup wiederhergestellt.');
+      } catch(x) { setMsg('Ungültige Backup-Datei.'); }
+    };
+    r.readAsText(f); e.target.value = '';
+  }
+
+  const hasSample = d.books.some(b => b.sample);
+  const wipe = async () => {
+    try { localStorage.removeItem(KEY); } catch(e) {}
+    setD({books:[], top5:[], avatar:'📚', cs:[], cw:[], ckw:[], recs:null});
+    setMsg('Alle Daten gelöscht.');
+    if (db && user) { try { await deleteDoc(doc(db, 'profiles', user.uid)); } catch(e) {} }
+  };
+
+  return html`<div className="max-w-3xl mx-auto px-5 pt-10 pb-20">
+    <header className="flex flex-wrap items-end justify-between gap-4 mb-2">
+      <div><h1 className="text-5xl font-semibold m-0 flex items-end" style=${{letterSpacing:'-.02em'}}>Lese-<em>DNA</em><span className="logo"><i/><i/><i/></span></h1><p className="mut text-sm m-0 mt-1">Dein Leseprofil, deine Muster, deine nächsten Bücher.</p></div>
+      <div className="flex flex-wrap gap-2">
+        <button className="btn" onClick=${exp}><${Ic} n="dl" s=${14}/> JSON Export</button>
+        <button className="btn" onClick=${()=>fr.current.click()}><${Ic} n="ul" s=${14}/> JSON Import</button>
+        <input ref=${fr} type="file" accept="application/json,.json" hidden onChange=${imp}/>
+      </div>
+    </header>
+    ${(hasSample||msg) && html`<div className="flex flex-wrap items-center gap-3 mt-4 text-sm mut">${hasSample && html`<span>Beispieldaten aktiv.</span>`}${hasSample && html`<${Del} label="Beispieldaten löschen" onDo=${()=>upd({books:d.books.filter(b=>!b.sample), top5:[], recs:null})}/>`}${msg && html`<span>${msg}</span>`}</div>`}
+    <nav className="flex flex-wrap gap-y-2 mt-6 mb-7" style=${{borderBottom:'1px solid var(--line)'}}>${[['lib','Bibliothek'],['lab','Empfehlungs-Labor'],['dna','Lese-DNA'],['fr','Freunde']].map(([k,l]) => html`<button key=${k} className=${'tab '+(tab===k?'on':'')} onClick=${()=>setTab(k)}>${l}</button>`)}</nav>
+    ${tab==='lib' ? html`<${Library} d=${d} upd=${upd}/>` : tab==='lab' ? html`<${Lab} d=${d} upd=${upd}/>` : tab==='dna' ? html`<${Dna} d=${d}/>` : html`<${Friends} d=${d} upd=${upd} user=${user}/>`}
+    <div className="mt-14 pt-5 flex flex-wrap items-center gap-3 text-sm mut" style=${{borderTop:'2px dashed var(--line)'}}><${Del} label="Alle Daten löschen" onDo=${wipe}/><span>Entfernt Bücher, Tags, Empfehlungen und ein geteiltes Profil.</span></div>
+  </div>`;
+}
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('button,.chip'); if (!t || t.disabled) return;
+  const r = t.getBoundingClientRect(), cx = e.clientX||r.left+r.width/2, cy = e.clientY||r.top+r.height/2, cols = ['#d1431f','#f0a202','#2f7d6d','#3d5a80'];
+  for (let i=0; i<8; i++) {
+    const s = document.createElement('i'), a = Math.PI*2*i/8+Math.random()*.6, m = 24+Math.random()*24;
+    s.className = 'pf';
+    s.style.cssText = 'left:'+cx+'px;top:'+cy+'px;background:'+cols[i%4]+';--x:'+Math.cos(a)*m+'px;--y:'+Math.sin(a)*m+'px';
+    document.body.appendChild(s);
+    setTimeout(() => s.remove(), 600);
+  }
+});
+
+ReactDOM.createRoot(document.getElementById('root')).render(html`<${App}/>`);
+</script>
+</body>
+</html>
